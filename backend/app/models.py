@@ -1,0 +1,117 @@
+from datetime import datetime
+from enum import Enum as PyEnum
+from sqlalchemy import (
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.database import Base
+
+
+class SentimentLabel(str, PyEnum):
+    POSITIVE = "positive"
+    NEGATIVE = "negative"
+    NEUTRAL = "neutral"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    is_superuser: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    articles: Mapped[list["Article"]] = relationship(back_populates="author", lazy="selectin")
+
+
+class NewsSource(Base):
+    __tablename__ = "news_sources"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    url: Mapped[str] = mapped_column(String(500), unique=True, nullable=False)
+    rss_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
+    country: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    articles: Mapped[list["Article"]] = relationship(back_populates="source", lazy="selectin")
+
+
+class Article(Base):
+    __tablename__ = "articles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    url: Mapped[str] = mapped_column(String(1000), unique=True, nullable=False, index=True)
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("news_sources.id"), nullable=False, index=True)
+
+    sentiment_score: Mapped[float | None] = mapped_column(nullable=True, index=True)
+    sentiment_label: Mapped[SentimentLabel | None] = mapped_column(
+        Enum(SentimentLabel, name="sentiment_label", create_constraint=True), nullable=True, index=True
+    )
+    sentiment_confidence: Mapped[float | None] = mapped_column(nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    author: Mapped["User"] = relationship(back_populates="articles", lazy="selectin")
+    source: Mapped["NewsSource"] = relationship(back_populates="articles", lazy="selectin")
+
+    __table_args__ = (
+        Index("ix_articles_published_sentiment", "published_at", "sentiment_label"),
+        Index("ix_articles_source_published", "source_id", "published_at"),
+    )
+
+
+class SentimentLog(Base):
+    __tablename__ = "sentiment_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), nullable=False, index=True)
+    model_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    raw_score: Mapped[float] = mapped_column(nullable=False)
+    label: Mapped[SentimentLabel] = mapped_column(
+        Enum(SentimentLabel, name="sentiment_label_log", create_constraint=True), nullable=False
+    )
+    confidence: Mapped[float] = mapped_column(nullable=False)
+    processing_time_ms: Mapped[int] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        Index("ix_sentiment_logs_article_created", "article_id", "created_at"),
+    )

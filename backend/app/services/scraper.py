@@ -1,0 +1,279 @@
+import asyncio
+import logging
+from datetime import datetime
+from typing import Optional
+import feedparser
+from bs4 import BeautifulSoup
+import httpx
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.database import get_db
+from app.models import Article, NewsSource
+from app.services.sentiment import analyze_article_sentiment
+from app.websocket import manager
+
+logger = logging.getLogger(__name__)
+settings = get_settings()
+
+
+class ScraperService:
+    def __init__(self):
+        self.is_running = False
+        self.last_run: Optional[datetime] = None
+        self.last_run_status: Optional[str] = None
+        self.articles_scraped = 0
+        self.articles_processed = 0
+        self.errors: list[str] = []
+
+    async def fetch_rss(self, source: NewsSource) -> list[dict]:
+        if not source.rss_url:
+            return []
+
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(source.rss_url)
+                response.raise_for_status()
+                feed = feedparser.parse(response.text)
+
+            articles = []
+            for entry in feed.entries[:50]:
+                article_data = {
+                    "title": entry.get("title", "").strip(),
+                    "url": entry.get("link", "").strip(),
+                    "published_at": self._parse_date(entry),
+                    "summary": entry.get("summary", ""),
+                    "content": self._extract_content(entry),
+                    "image_url": self._extract_image(entry),
+                }
+                if article_data["title"] and article_data["url"]:
+                    articles.append(article_data)
+            return articles
+        except Exception as e:
+            logger.error(f"Error fetching RSS from {source.name}: {e}")
+            self.errors.append(f"{source.name}: {str(e)}")
+            return []
+
+    async def fetch_html(self, source: NewsSource) -> list[dict]:
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(source.url)
+                response.raise_for_status()
+                soup = BeautifulSoup(response.text, "html.parser")
+
+            articles = []
+            for link in soup.find_all("a", href=True)[:50]:
+                href = link["href"]
+                if not href.startswith("http"):
+                    href = httpx.URL(source.url).join(href).human_repr()
+
+                title = link.get_text(strip=True)
+                if len(title) < 10:
+                    continue
+
+                articles.append(
+                    {
+                        "title": title,
+                        "url": href,
+                        "published_at": datetime.utcnow(),
+                        "summary": "",
+                        "content": "",
+                        "image_url": None,
+                    }
+                )
+            return articles
+        except Exception as e:
+            logger.error(f"Error fetching HTML from {source.name}: {e}")
+            self.errors.append(f"{source.name}: {str(e)}")
+            return []
+
+    def _parse_date(self, entry) -> datetime:
+        for field in ["published_parsed", "updated_parsed"]:
+            if hasattr(entry, field) and getattr(entry, field):
+                try:
+                    return datetime(*getattr(entry, field)[:6])
+                except Exception:
+                    pass
+        return datetime.utcnow()
+
+    def _extract_content(self, entry) -> str:
+        if "content" in entry and entry.content:
+            return entry.content[0].value
+        return entry.get("summary", "")
+
+    def _extract_image(self, entry) -> Optional[str]:
+        if "media_content" in entry:
+            for media in entry.media_content:
+                if media.get("type", "").startswith("image/"):
+                    return media.get("url")
+        if "links" in entry:
+            for link in entry.links:
+                if link.get("type", "").startswith("image/"):
+                    return link.get("href")
+        return None
+
+    async def scrape_source(self, db: AsyncSession, source: NewsSource) -> int:
+        articles_data = []
+        if source.rss_url:
+            articles_data = await self.fetch_rss(source)
+        else:
+            articles_data = await self.fetch_html(source)
+
+        saved_count = 0
+        for data in articles_data:
+            try:
+                result = await db.execute(
+                    select(Article).where(Article.url == data["url"])
+                )
+                if result.scalar_one_or_none():
+                    continue
+
+                text = f"{data['title']} {data.get('summary', '')} {data.get('content', '')}"
+                sentiment_score = analyze_article_sentiment(text, source.language)
+
+                new_article = Article(
+                    title=data["title"],
+                    url=data["url"],
+                    content=data.get("content"),
+                    summary=data.get("summary"),
+                    image_url=data.get("image_url"),
+                    published_at=data["published_at"],
+                    source_id=source.id,
+                    sentiment_score=sentiment_score,
+                )
+                db.add(new_article)
+                await db.commit()
+
+                try:
+                    await manager.broadcast({
+                        "type": "NEW_ARTICLE",
+                        "data": {
+                            "id": new_article.id,
+                            "title": new_article.title,
+                            "content": new_article.content,
+                            "sentiment_score": new_article.sentiment_score,
+                            "source": source.name,
+                            "published_at": str(new_article.published_at),
+                        },
+                    })
+                except Exception:
+                    pass
+
+                saved_count += 1
+            except Exception as e:
+                logger.error(f"Error saving article {data.get('url')}: {e}")
+                self.errors.append(f"Save error: {str(e)}")
+
+        return saved_count
+
+    async def run_scraper(self, db: AsyncSession | None = None):
+        if self.is_running:
+            logger.warning("Scraper already running")
+            return
+
+        self.is_running = True
+        self.last_run = datetime.utcnow()
+        self.last_run_status = "running"
+        self.errors = []
+        self.articles_scraped = 0
+        self.articles_processed = 0
+
+        async def _run(db_session: AsyncSession):
+            result = await db_session.execute(
+                select(NewsSource).where(NewsSource.is_active == True)
+            )
+            sources = result.scalars().all()
+
+            total_saved = 0
+            for source in sources:
+                try:
+                    saved = await self.scrape_source(db_session, source)
+                    total_saved += saved
+                    self.articles_processed += saved
+                except Exception as e:
+                    logger.error(f"Scraper error for source {source.name}: {e}")
+                    self.errors.append(f"Source {source.name}: {str(e)}")
+                    try:
+                        await db_session.rollback()
+                    except Exception:
+                        pass
+
+            self.articles_scraped = total_saved
+            self.last_run_status = "success"
+            logger.info(f"Scraper completed: {total_saved} articles saved")
+
+        try:
+            if db is not None:
+                await _run(db)
+            else:
+                async for db_session in get_db():
+                    await _run(db_session)
+        except Exception as e:
+            self.last_run_status = f"error: {str(e)}"
+            logger.error(f"Scraper error: {e}")
+        finally:
+            self.is_running = False
+
+
+scraper_service = ScraperService()
+
+
+async def run_news_scraper(db: AsyncSession | None = None):
+    await scraper_service.run_scraper(db)
+
+
+async def seed_initial_sources(db: AsyncSession) -> int:
+    """Seed the news_sources table with initial sources if empty."""
+    result = await db.execute(select(NewsSource))
+    existing_sources = result.scalars().all()
+
+    if existing_sources:
+        logger.info(f"Sources table already has {len(existing_sources)} sources, skipping seed")
+        return 0
+
+    initial_sources = [
+        {
+            "name": "Habr IT",
+            "url": "https://habr.com",
+            "rss_url": "https://habr.com/ru/rss/all/all/",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "RBC News",
+            "url": "https://rbc.ru",
+            "rss_url": "https://rssexport.rbc.ru/rbcnews/news/20/full.rss",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "Lenta.ru Main",
+            "url": "https://lenta.ru",
+            "rss_url": "https://lenta.ru/rss/top7",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "BBC News",
+            "url": "https://bbc.com/news",
+            "rss_url": "http://feeds.bbci.co.uk/news/rss.xml",
+            "language": "en",
+            "country": "GB",
+            "is_active": True,
+        },
+    ]
+
+    added_count = 0
+    for source_data in initial_sources:
+        source = NewsSource(**source_data)
+        db.add(source)
+        logger.info(f"Added initial source: {source.name} ({source.rss_url})")
+        added_count += 1
+
+    await db.commit()
+    logger.info(f"Successfully seeded {added_count} initial news sources")
+    return added_count
