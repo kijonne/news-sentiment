@@ -1,9 +1,29 @@
 import { useEffect, useState } from 'react'
+import { clsx } from 'clsx'
+import {
+  BarChart3,
+  Search,
+  Bell,
+  ChevronDown,
+  TrendingUp,
+  Smile,
+  Frown,
+  Meh,
+  Clock3,
+  ExternalLink,
+  ArrowDown,
+  ArrowUp,
+  Loader2,
+  AlertCircle,
+} from 'lucide-react'
+import api from './hooks/api'
+import StatsGrid from './components/StatsGrid'
+import ChartsSection from './components/ChartsSection'
+import NewsFeed from './components/NewsFeed'
+import RightSidebar from './components/RightSidebar'
 
 const navigation = [
-  { label: 'Главная', icon: '📊' },
-  { label: 'Новости', icon: '📰' },
-  { label: 'Аналитика', icon: '📈' },
+  { label: 'Главная', icon: BarChart3 },
   { label: 'Источники', icon: '📻' },
   { label: 'Настройки', icon: '⚙️' },
 ]
@@ -16,6 +36,8 @@ export default function App() {
   const [sourceData, setSourceData] = useState([])
   const [words, setWords] = useState([])
   const [topSources, setTopSources] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const safeArray = (data) => {
     if (Array.isArray(data)) return data
@@ -24,76 +46,87 @@ export default function App() {
     return []
   }
 
-  const safeFetch = async (url) => {
-      try {
-        const res = await fetch(url)
-        if (!res.ok) return []
-        const data = await res.json()
-        return Array.isArray(data) ? data : []
-      } catch {
-        return []
+  const loadData = async () => {
+    try {
+      setError(null)
+      const [articlesRes, trendRes, sourceRes] = await Promise.allSettled([
+        api.get('/analytics/articles?page_size=50'),
+        api.get('/analytics/sentiment-trend?days=7'),
+        api.get('/analytics/by-source?days=7&limit=20'),
+      ])
+
+      if (articlesRes.status === 'fulfilled') {
+        setArticles(safeArray(articlesRes.value.data.items || articlesRes.value.data))
+      } else {
+        console.error('Articles fetch failed:', articlesRes.reason)
+        setArticles([])
       }
+
+      if (trendRes.status === 'fulfilled') {
+        setTrendData(safeArray(trendRes.value.data))
+      } else {
+        console.error('Trend fetch failed:', trendRes.reason)
+        setTrendData([])
+      }
+
+      if (sourceRes.status === 'fulfilled') {
+        const rawSources = safeArray(sourceRes.value.data)
+        const transformed = rawSources
+          .map((s) => ({
+            name: s?.source_name || s?.sourceName || 'Unknown',
+            value: Number(s?.avg_score ?? 0),
+          }))
+          .filter((s) => s.value !== 0)
+        setSourceData(transformed)
+        setTopSources(
+          rawSources.map((s) => ({
+            name: s?.source_name || s?.sourceName || 'Unknown',
+            count: Number(s?.total_articles || s?.total || 0),
+          }))
+        )
+      } else {
+        console.error('Source fetch failed:', sourceRes.reason)
+        setSourceData([])
+        setTopSources([])
+      }
+    } catch (err) {
+      console.error('Failed to load data:', err)
+      setError(err.message)
+    } finally {
+      setLoading(false)
     }
+  }
 
   useEffect(() => {
-    const loadInitial = async () => {
-      try {
-        const rawArticles = await safeFetch('http://localhost:8000/api/analytics/recent-articles?limit=50')
-        const articlesData = Array.isArray(rawArticles) ? rawArticles : []
-        setArticles(articlesData)
-      } catch (err) {
-        console.error('Failed to load articles:', err)
-      }
-    }
-    loadInitial()
+    loadData()
+    const interval = setInterval(loadData, 60000)
+    return () => clearInterval(interval)
   }, [])
 
-  useEffect(() => {
-    const ws = new WebSocket('ws://localhost:8000/ws')
-    ws.onmessage = (event) => {
-      try {
-        const message = JSON.parse(event.data)
-        if (message && message.type === 'NEW_ARTICLE' && message.data) {
-          const newArticle = message.data
-          setArticles((prev) => {
-            const safePrev = Array.isArray(prev) ? prev : []
-            if (safePrev.some((a) => a?.id === newArticle.id)) return safePrev
-            return [newArticle, ...safePrev]
-          })
-          api
-            .get('/analytics/trend?days=7')
-            .then((res) => {
-              setTrendData(safeArray(res.data))
-            })
-            .catch(() => {})
-          api
-            .get('/analytics/by-source?days=7&limit=20')
-            .then((res) => {
-              const raw = safeArray(res.data)
-              const transformed = raw
-                .map((s) => ({
-                  name: s?.source_name || s?.sourceName || 'Unknown',
-                  value: Number(s?.avg_score ?? 0),
-                }))
-                .filter((s) => s.value !== 0)
-              setSourceData(transformed)
-              setTopSources(
-                raw.map((s) => ({
-                  name: s?.source_name || s?.sourceName || 'Unknown',
-                  count: Number(s?.total_articles || s?.total || 0),
-                }))
-              )
-            })
-            .catch(() => {})
-        }
-      } catch {
-        // ignore malformed messages
-      }
-    }
-    return () => {
-      ws.close()
-    }
-  }, [])
+  const ErrorDisplay = ({ message }) => (
+    <div className="flex min-h-[300px] items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8">
+      <div className="text-center">
+        <AlertCircle className="mx-auto h-12 w-12 text-red-400" />
+        <h3 className="mt-4 text-lg font-semibold text-red-800">Ошибка загрузки данных</h3>
+        <p className="mt-2 text-sm text-red-600">{message || 'Не удалось подключиться к API'}</p>
+        <button
+          onClick={loadData}
+          className="mt-4 btn-primary"
+        >
+          Попробовать снова
+        </button>
+      </div>
+    </div>
+  )
+
+  const LoadingDisplay = () => (
+    <div className="flex min-h-[300px] items-center justify-center">
+      <div className="flex flex-col items-center gap-4">
+        <Loader2 className="h-8 w-8 animate-spin text-primary-600" />
+        <p className="text-sm text-slate-500">Загрузка аналитики новостей...</p>
+      </div>
+    </div>
+  )
 
   return (
     <div className="min-h-screen bg-[#F4F6F9]">
@@ -121,13 +154,17 @@ export default function App() {
                   : 'text-slate-600 hover:bg-sky-100/70 hover:text-slate-900',
               )}
             >
-              <Icon
-                className={clsx(
-                  'h-5 w-5',
-                  activeItem === label ? 'text-primary-600' : 'text-slate-400',
-                )}
-                strokeWidth={2.2}
-              />
+              {typeof Icon === 'string' ? (
+                <span className="h-5 w-5">{Icon}</span>
+              ) : (
+                <Icon
+                  className={clsx(
+                    'h-5 w-5',
+                    activeItem === label ? 'text-primary-600' : 'text-slate-400',
+                  )}
+                  strokeWidth={2.2}
+                />
+              )}
               {label}
             </button>
           ))}
@@ -160,7 +197,7 @@ export default function App() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Поиск новостей, тем и источников..."
+                placeholder="Поиск новостей, тем и источниками..."
                 className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-300 focus:bg-white focus:ring-4 focus:ring-primary-100"
               />
             </div>
@@ -192,31 +229,39 @@ export default function App() {
         </header>
 
         <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-          <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Главная
-              </h1>
-              <p className="mt-1 text-sm text-slate-500">
-                Обзор тональности новостей и активности источников
-              </p>
-            </div>
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-500">
-              <span className="h-2 w-2 rounded-full bg-primary-500" />
-              Обновление в реальном времени
-            </div>
-          </div>
+          {loading ? (
+            <LoadingDisplay />
+          ) : error ? (
+            <ErrorDisplay message={error} />
+          ) : (
+            <>
+              <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    Главная
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Обзор тональности новостей и активности источников
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-500">
+                  <span className="h-2 w-2 rounded-full bg-primary-500" />
+                  Обновление в реальном времени
+                </div>
+              </div>
 
-          <div className="grid grid-cols-12 gap-6">
-            <div className="col-span-12 xl:col-span-9 space-y-6">
-              <StatsGrid articles={articles} />
-              <ChartsSection trendData={trendData} sourceData={sourceData} />
-              <NewsFeed articles={articles} />
-            </div>
-            <aside className="col-span-12 xl:col-span-3 space-y-6" aria-label="Дополнительная аналитика">
-              <RightSidebar words={words} sources={topSources} />
-            </aside>
-          </div>
+              <div className="grid grid-cols-12 gap-6">
+                <div className="col-span-12 xl:col-span-9 space-y-6">
+                  <StatsGrid articles={articles} />
+                  <ChartsSection trendData={trendData} sourceData={sourceData} />
+                  <NewsFeed articles={articles} />
+                </div>
+                <aside className="col-span-12 xl:col-span-3 space-y-6" aria-label="Дополнительная аналитика">
+                  <RightSidebar words={words} sources={topSources} />
+                </aside>
+              </div>
+            </>
+          )}
         </main>
       </div>
     </div>
