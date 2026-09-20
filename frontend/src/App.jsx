@@ -1,8 +1,7 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { clsx } from 'clsx'
 import { Routes, Route } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
-import { useTheme } from './hooks/useTheme'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import Settings from './components/Settings'
@@ -11,22 +10,13 @@ import CopyrightPage from './pages/CopyrightPage'
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
 import Footer from './components/Footer'
-import Dashboard from './components/Dashboard'
 import Sources from './components/Sources'
-import Layout from './components/Layout'  // Импортируем компонент Layout
 import {
   BarChart3,
   Search,
   Bell,
   ChevronDown,
-  TrendingUp,
-  Smile,
-  Frown,
-  Meh,
   Clock3,
-  ExternalLink,
-  ArrowDown,
-  ArrowUp,
   Loader2,
   AlertCircle,
   BarChart2,
@@ -46,10 +36,9 @@ const navigation = [
   { label: 'Настройки', icon: '⚙️' },
 ]
 
-function AppContent() {
-  const { user, loading: authLoading } = useAuth()
-  const { theme } = useTheme()
-  const [activeItem, setActiveItem] = useState('Главная')
+function AppContent({ initialItem = 'Главная' }) {
+  const { user, loading: authLoading, logout } = useAuth()
+  const [activeItem, setActiveItem] = useState(initialItem)
   const [searchQuery, setSearchQuery] = useState('')
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef(null)
@@ -100,7 +89,9 @@ function AppContent() {
   const [topSources, setTopSources] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [warning, setWarning] = useState(null)
   const [authView, setAuthView] = useState('login')
+  const requestRef = useRef(0)
 
   const safeArray = (data) => {
     if (Array.isArray(data)) return data
@@ -109,64 +100,91 @@ function AppContent() {
     return []
   }
 
-  const loadData = async () => {
-    try {
-      setError(null)
-      const [articlesRes, trendRes, sourceRes] = await Promise.allSettled([
-        api.get('/analytics/articles?page_size=50'),
-        api.get('/analytics/sentiment-trend?days=7'),
-        api.get('/analytics/by-source?days=7&limit=20'),
-      ])
-
-      if (articlesRes.status === 'fulfilled') {
-        setArticles(safeArray(articlesRes.value.data.items || articlesRes.value.data))
-      } else {
-        console.error('Articles fetch failed:', articlesRes.reason)
-        setArticles([])
-      }
-
-      if (trendRes.status === 'fulfilled') {
-        setTrendData(safeArray(trendRes.value.data))
-      } else {
-        console.error('Trend fetch failed:', trendRes.reason)
-        setTrendData([])
-      }
-
-      if (sourceRes.status === 'fulfilled') {
-        const rawSources = safeArray(sourceRes.value.data)
-        const transformed = rawSources
-          .map((s) => ({
-            name: s?.source_name || s?.sourceName || 'Unknown',
-            value: Number(s?.avg_score ?? 0),
-          }))
-          .filter((s) => s.value !== 0)
-        setSourceData(transformed)
-        setTopSources(
-          rawSources.map((s) => ({
-            name: s?.source_name || s?.sourceName || 'Unknown',
-            count: Number(s?.total_articles || s?.total || 0),
-          }))
-        )
-      } else {
-        console.error('Source fetch failed:', sourceRes.reason)
-        setSourceData([])
-        setTopSources([])
-      }
-    } catch (err) {
-      console.error('Failed to load data:', err)
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
+  const formatError = (reason) => {
+    const detail = reason?.response?.data?.detail
+    if (Array.isArray(detail)) return detail.map((item) => item.msg || item).join('; ')
+    return detail || reason?.message || 'Не удалось загрузить данные'
   }
 
-  useEffect(() => {
-    if (user) {
-      loadData()
-      const interval = setInterval(loadData, 60000)
-      return () => clearInterval(interval)
+  const loadData = useCallback(async () => {
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
+    setError(null)
+    setLoading(true)
+
+    const requests = [
+      { name: 'новости', request: api.get('/analytics/articles?page_size=50') },
+      { name: 'тренд', request: api.get('/analytics/trend?days=7&interval=day') },
+      { name: 'источники', request: api.get('/analytics/by-source?days=7&limit=20') },
+      { name: 'ключевые слова', request: api.get('/analytics/keywords?limit=10') },
+    ]
+    const results = await Promise.allSettled(requests.map(({ request }) => request))
+
+    if (requestRef.current !== requestId) return
+
+    const failed = []
+    const [articlesRes, trendRes, sourceRes, wordsRes] = results
+
+    if (articlesRes.status === 'fulfilled') {
+      const payload = articlesRes.value.data || {}
+      setArticles(safeArray(payload.items || payload.articles || payload))
+    } else {
+      failed.push('новости')
+      setArticles([])
     }
-  }, [user])
+
+    if (trendRes.status === 'fulfilled') {
+      setTrendData(safeArray(trendRes.value.data))
+    } else {
+      failed.push('тренд')
+      setTrendData([])
+    }
+
+    if (sourceRes.status === 'fulfilled') {
+      const rawSources = safeArray(sourceRes.value.data)
+      setSourceData(
+        rawSources
+          .map((source) => ({
+            name: source?.source_name || source?.sourceName || 'Unknown',
+            value: Number(source?.avg_score ?? 0),
+          }))
+          .filter((source) => source.value !== 0),
+      )
+      setTopSources(
+        rawSources.map((source) => ({
+          name: source?.source_name || source?.sourceName || 'Unknown',
+          count: Number(source?.total_articles || source?.total || 0),
+        })),
+      )
+    } else {
+      failed.push('источники')
+      setSourceData([])
+      setTopSources([])
+    }
+
+    if (wordsRes.status === 'fulfilled') {
+      setWords(safeArray(wordsRes.value.data))
+    } else {
+      failed.push('ключевые слова')
+      setWords([])
+    }
+
+    const allFailed = failed.length === requests.length
+    setError(allFailed ? `Не удалось загрузить: ${failed.join(', ')}` : null)
+    setWarning(failed.length && !allFailed ? `Часть данных не загрузилась: ${failed.join(', ')}` : null)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    if (!user) return undefined
+
+    loadData()
+    const interval = setInterval(loadData, 60000)
+    return () => {
+      requestRef.current += 1
+      clearInterval(interval)
+    }
+  }, [user, loadData])
 
   const ErrorDisplay = ({ message }) => (
     <div className="flex min-h-[300px] items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8">

@@ -13,21 +13,21 @@ export function AuthProvider({ children }) {
       setLoading(false)
       return
     }
-    if (token === 'registered') {
-      const userData = localStorage.getItem('user')
-      if (userData) {
-        setUser(JSON.parse(userData))
-      }
-      setLoading(false)
-      return
-    }
     try {
-      const response = await api.get('/auth/me')
+      const response = await api.get('/profile')
+      console.log('[auth] fetchUser profile:', response.data)
       setUser(response.data)
     } catch (error) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      setUser(null)
+      console.log('[auth] fetchUser /profile failed:', error.message)
+      try {
+        const response = await api.get('/auth/me')
+        console.log('[auth] fetchUser me:', response.data)
+        setUser(response.data)
+      } catch {
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+        setUser(null)
+      }
     } finally {
       setLoading(false)
     }
@@ -45,35 +45,81 @@ export function AuthProvider({ children }) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
     localStorage.setItem('token', response.data.access_token)
-    localStorage.setItem('user', JSON.stringify({ email, full_name: '' }))
     await fetchUser()
     return response.data
   }
 
-  const register = async (email, password, full_name) => {
-    const response = await api.post('/auth/register', { email, password, full_name })
-    const user = { email, full_name }
-    localStorage.setItem('token', 'registered')
-    localStorage.setItem('user', JSON.stringify(user))
-    setUser(user)
-    setLoading(false)
+  const register = async (email, password, full_name, privacyPolicyAccepted, privacyPolicyVersion, termsAccepted, termsVersion) => {
+    await api.post('/auth/register', {
+      email,
+      password,
+      full_name,
+      privacy_policy_accepted: privacyPolicyAccepted,
+      privacy_policy_version: privacyPolicyVersion,
+      terms_accepted: termsAccepted,
+      terms_version: termsVersion,
+    })
+    const formData = new URLSearchParams()
+    formData.append('username', email)
+    formData.append('password', password)
+    const response = await api.post('/auth/login', formData, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    })
+    localStorage.setItem('token', response.data.access_token)
+    await fetchUser()
     return response.data
   }
 
   const logout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
-    setUser(null)
+    sessionStorage.setItem('logout_shown', '1')
+    window.location.reload()
   }
 
   const updateProfile = async (data) => {
-    const response = await api.patch('/auth/me', data)
+    console.log('[auth] updateProfile:', data)
+    const response = await api.put('/profile', data)
+    console.log('[auth] updateProfile response:', response.data)
     setUser(response.data)
     return response.data
   }
 
+  const updateAvatar = async (formData) => {
+    const response = await api.post('/profile/avatar', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    setUser(response.data)
+    return response.data
+  }
+
+  const changePassword = async (oldPassword, newPassword) => {
+    console.log('[auth] changePassword:', { oldPassword: oldPassword.length, newPassword: newPassword.length })
+    const response = await api.post('/auth/change-password', {
+      old_password: oldPassword,
+      new_password: newPassword,
+    })
+    console.log('[auth] changePassword response:', response.data)
+    return response.data
+  }
+
+  const getConsentStatus = async () => {
+    const response = await api.get('/consent/status')
+    return response.data
+  }
+
+  const updateTelegramConsent = async (enabled) => {
+    const response = await api.put('/consent/telegram', { enabled })
+    return response.data
+  }
+
+  const withdrawConsent = async (consentType) => {
+    const response = await api.put('/consent/withdraw', { consent_type: consentType })
+    return response.data
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, refetch: fetchUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updateAvatar, changePassword, refetch: fetchUser, getConsentStatus, updateTelegramConsent, withdrawConsent }}>
       {children}
     </AuthContext.Provider>
   )

@@ -17,3 +17,4 @@ vadersentiment
 fasttext-wheel==0.9.2
 python-jose[cryptography]
 email-validator
+requests

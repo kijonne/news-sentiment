@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.database import get_db
 from app.models import Article, NewsSource
+from app.services.parsers.aggregator import parse_all_sources
 from app.services.sentiment import analyze_article_sentiment
+from app.services.anomaly_detector import check_anomalies
 from app.websocket import manager
 
 logger = logging.getLogger(__name__)
@@ -167,6 +169,127 @@ class ScraperService:
 
         return saved_count
 
+    async def scrape_with_parsers(self, db: AsyncSession) -> int:
+        """Collect articles from all dedicated parser modules.
+
+        Uses parse_all_sources() which runs each source parser with
+        per-source error isolation and link-based deduplication.
+        Then persists results to the database, also checking for
+        existing URLs in the current session to avoid DB duplicates.
+
+        Args:
+            db: Active async database session.
+
+        Returns:
+            Number of articles saved.
+        """
+        try:
+            articles_data = await parse_all_sources()
+        except Exception as e:
+            logger.error(f"Error collecting articles from parsers: {e}")
+            return 0
+
+        # Build set of URLs already in DB for this session to avoid
+        # persisting duplicates across runs.
+        existing_urls: set[str] = set()
+        try:
+            urls_to_check = [a["link"] for a in articles_data]
+            for i in range(0, len(urls_to_check), 100):
+                batch = urls_to_check[i : i + 100]
+                result = await db.execute(
+                    select(Article.url).where(Article.url.in_(batch))
+                )
+                existing_urls.update(row[0] for row in result.all())
+        except Exception as e:
+            logger.warning(f"Could not check existing URLs in DB: {e}")
+
+        saved_count = 0
+        for data in articles_data:
+            link = data.get("link", "")
+            if link in existing_urls:
+                continue
+
+            try:
+                text = f"{data.get('title', '')} {data.get('text', '')}"
+                sentiment_score = analyze_article_sentiment(
+                    text, "ru"
+                )
+
+                # Resolve source_id from DB by matching source name
+                source_name = data.get("source", "")
+                source_id = None
+                if source_name:
+                    result = await db.execute(
+                        select(NewsSource).where(NewsSource.name == source_name)
+                    )
+                    source = result.scalar_one_or_none()
+                    source_id = source.id if source else None
+
+                if source_id is None:
+                    logger.warning(
+                        f"scrape_with_parsers: source '{source_name}' not found in DB, skipping article"
+                    )
+                    continue
+
+                # Convert date to datetime if it's a string
+                published_at = data.get("date")
+                if isinstance(published_at, str):
+                    from datetime import datetime as _dt
+
+                    try:
+                        published_at = _dt.fromisoformat(published_at)
+                    except ValueError:
+                        published_at = _dt.utcnow()
+
+                new_article = Article(
+                    title=data["title"],
+                    url=link,
+                    content=data.get("text", ""),
+                    summary=data.get("text", ""),
+                    image_url=None,
+                    published_at=published_at or datetime.utcnow(),
+                    source_id=source_id,
+                    sentiment_score=sentiment_score,
+                )
+                db.add(new_article)
+                await db.commit()
+
+                try:
+                    await manager.broadcast(
+                        {
+                            "type": "NEW_ARTICLE",
+                            "data": {
+                                "id": new_article.id,
+                                "title": new_article.title,
+                                "content": new_article.content,
+                                "sentiment_score": new_article.sentiment_score,
+                                "source": data.get("source", ""),
+                                "published_at": str(new_article.published_at),
+                            },
+                        }
+                    )
+                except Exception:
+                    pass
+
+                saved_count += 1
+            except Exception as e:
+                logger.error(f"Error saving article {data.get('link')}: {e}")
+                self.errors.append(f"Save error: {str(e)}")
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
+
+        logger.info(f"scrape_with_parsers: saved {saved_count} articles")
+
+        # Check for sentiment anomalies after scraping
+        try:
+            await check_anomalies(db)
+        except Exception as e:
+            logger.error(f"Anomaly check failed: {e}")
+
+        return saved_count
+
     async def run_scraper(self, db: AsyncSession | None = None):
         if self.is_running:
             logger.warning("Scraper already running")
@@ -224,13 +347,12 @@ async def run_news_scraper(db: AsyncSession | None = None):
 
 
 async def seed_initial_sources(db: AsyncSession) -> int:
-    """Seed the news_sources table with initial sources if empty."""
+    """Seed the news_sources table with initial sources.
+
+    If sources already exist, adds only the missing ones.
+    """
     result = await db.execute(select(NewsSource))
     existing_sources = result.scalars().all()
-
-    if existing_sources:
-        logger.info(f"Sources table already has {len(existing_sources)} sources, skipping seed")
-        return 0
 
     initial_sources = [
         {
@@ -244,7 +366,7 @@ async def seed_initial_sources(db: AsyncSession) -> int:
         {
             "name": "RBC News",
             "url": "https://rbc.ru",
-            "rss_url": "https://rssexport.rbc.ru/rbcnews/news/20/full.rss",
+            "rss_url": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss",
             "language": "ru",
             "country": "RU",
             "is_active": True,
@@ -258,6 +380,22 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "is_active": True,
         },
         {
+            "name": "RIA Novosti",
+            "url": "https://ria.ru",
+            "rss_url": "https://ria.ru/export/rss2/index.xml",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "Kommersant",
+            "url": "https://kommersant.ru",
+            "rss_url": "https://www.kommersant.ru/RSS/news.xml",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
             "name": "BBC News",
             "url": "https://bbc.com/news",
             "rss_url": "http://feeds.bbci.co.uk/news/rss.xml",
@@ -266,6 +404,17 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "is_active": True,
         },
     ]
+
+    if existing_sources:
+        existing_names = {s.name for s in existing_sources}
+        missing = [s for s in initial_sources if s["name"] not in existing_names]
+        if not missing:
+            logger.info("All initial sources already present, skipping seed")
+            return 0
+        initial_sources = missing
+        logger.info(f"Adding {len(missing)} missing sources")
+
+    added_count = 0
 
     added_count = 0
     for source_data in initial_sources:

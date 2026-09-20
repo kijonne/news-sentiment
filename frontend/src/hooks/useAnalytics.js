@@ -1,6 +1,22 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from './api'
 
+export function getDaysFromPeriod(period, customRange) {
+  switch (period) {
+    case 'today': return 1
+    case '7d': return 7
+    case '30d': return 30
+    case 'custom': {
+      if (customRange?.from && customRange?.to) {
+        const diffMs = new Date(customRange.to) - new Date(customRange.from)
+        return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
+      }
+      return 7
+    }
+    default: return 7
+  }
+}
+
 export function useSentimentStats(days = 30, sourceId = null) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -21,9 +37,7 @@ export function useSentimentStats(days = 30, sourceId = null) {
     }
   }, [days, sourceId])
 
-  useEffect(() => {
-    fetchStats()
-  }, [fetchStats])
+  useEffect(() => { fetchStats() }, [fetchStats])
 
   return { data, loading, error, refetch: fetchStats }
 }
@@ -48,9 +62,7 @@ export function useSentimentTrend(days = 30, sourceId = null, interval = 'day') 
     }
   }, [days, sourceId, interval])
 
-  useEffect(() => {
-    fetchTrend()
-  }, [fetchTrend])
+  useEffect(() => { fetchTrend() }, [fetchTrend])
 
   return { data, loading, error, refetch: fetchTrend }
 }
@@ -74,14 +86,20 @@ export function useSentimentBySource(days = 30, limit = 20) {
     }
   }, [days, limit])
 
-  useEffect(() => {
-    fetchBySource()
-  }, [fetchBySource])
+  useEffect(() => { fetchBySource() }, [fetchBySource])
 
   return { data, loading, error, refetch: fetchBySource }
 }
 
 export function useArticles(params = {}) {
+  const {
+    page = 1,
+    page_size = 20,
+    search = undefined,
+    source_id = undefined,
+    sentiment_label = undefined,
+    days = 30,
+  } = params
   const [data, setData] = useState({ items: [], total: 0, page: 1, page_size: 20, total_pages: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -89,12 +107,15 @@ export function useArticles(params = {}) {
   const fetchArticles = useCallback(async () => {
     try {
       setLoading(true)
-      const searchParams = new URLSearchParams()
-      Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== '') {
-          searchParams.append(key, value.toString())
-        }
+      const searchParams = new URLSearchParams({
+        page: String(page),
+        page_size: String(page_size),
+        days: String(days),
       })
+      if (search) searchParams.set('search', search)
+      if (source_id) searchParams.set('source_id', String(source_id))
+      if (sentiment_label) searchParams.set('sentiment_label', sentiment_label)
+
       const response = await api.get(`/analytics/articles?${searchParams}`)
       setData(response.data)
       setError(null)
@@ -103,11 +124,9 @@ export function useArticles(params = {}) {
     } finally {
       setLoading(false)
     }
-  }, [params])
+  }, [page, page_size, search, source_id, sentiment_label, days])
 
-  useEffect(() => {
-    fetchArticles()
-  }, [fetchArticles])
+  useEffect(() => { fetchArticles() }, [fetchArticles])
 
   return { data, loading, error, refetch: fetchArticles }
 }
@@ -131,11 +150,153 @@ export function useSources(activeOnly = true) {
     }
   }, [activeOnly])
 
-  useEffect(() => {
-    fetchSources()
-  }, [fetchSources])
+  useEffect(() => { fetchSources() }, [fetchSources])
 
   return { data, loading, error, refetch: fetchSources }
+}
+
+export function useAnalyticsSummary(period = '7d', customRange = null) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchSummary = useCallback(async () => {
+    try {
+      setLoading(true)
+      const days = getDaysFromPeriod(period, customRange)
+      const response = await api.get(`/analytics/summary?days=${days}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period, customRange])
+
+  useEffect(() => { fetchSummary() }, [fetchSummary])
+
+  return { data, loading, error, refetch: fetchSummary }
+}
+
+export function useAnalyticsTrend(period = '7d', customRange = null) {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchTrend = useCallback(async () => {
+    try {
+      setLoading(true)
+      const days = getDaysFromPeriod(period, customRange)
+      const response = await api.get(`/analytics/sentiment-trend?days=${days}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period, customRange])
+
+  useEffect(() => { fetchTrend() }, [fetchTrend])
+
+  return { data, loading, error, refetch: fetchTrend }
+}
+
+export function useAnalyticsTopics(period = '30d', customRange = null) {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchTopics = useCallback(async () => {
+    try {
+      setLoading(true)
+      const days = getDaysFromPeriod(period, customRange)
+      const response = await api.get(`/analytics/top-topics?days=${days}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period, customRange])
+
+  useEffect(() => { fetchTopics() }, [fetchTopics])
+
+  return { data, loading, error, refetch: fetchTopics }
+}
+
+export function useAnalyticsHeatmap(period = '30d', customRange = null) {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchHeatmap = useCallback(async () => {
+    try {
+      setLoading(true)
+      const days = getDaysFromPeriod(period, customRange)
+      const response = await api.get(`/analytics/heatmap?days=${days}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period, customRange])
+
+  useEffect(() => { fetchHeatmap() }, [fetchHeatmap])
+
+  return { data, loading, error, refetch: fetchHeatmap }
+}
+
+export function useAnalyticsSources(period = '30d', customRange = null) {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchSources = useCallback(async () => {
+    try {
+      setLoading(true)
+      const days = getDaysFromPeriod(period, customRange)
+      const response = await api.get(`/analytics/sources-comparison?days=${days}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period, customRange])
+
+  useEffect(() => { fetchSources() }, [fetchSources])
+
+  return { data, loading, error, refetch: fetchSources }
+}
+
+export function useAnalyticsWordCloud(period = '30d', customRange = null) {
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchWords = useCallback(async () => {
+    try {
+      setLoading(true)
+      const days = getDaysFromPeriod(period, customRange)
+      const response = await api.get(`/analytics/keywords?limit=30`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period, customRange])
+
+  useEffect(() => { fetchWords() }, [fetchWords])
+
+  return { data, loading, error, refetch: fetchWords }
 }
 
 export function useScraperStatus() {

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '../hooks/useAuth'
-import { LayoutDashboard, Newspaper, Settings, LogOut, BarChart2 } from 'lucide-react'
+import { LayoutDashboard, Newspaper, Settings, LogOut, BarChart2, Loader2, AlertCircle } from 'lucide-react'
 import api from '../hooks/api'
 
 const formatDate = (dateStr) => {
@@ -18,8 +18,8 @@ const Sources = () => {
     try {
       setLoading(true)
       setError(null)
-      const response = await api.get('/sources')
-      setSources(response.data.items || response.data)
+      const response = await api.get('/analytics/sources?active_only=true')
+      setSources(response.data)
     } catch (err) {
       setError(err.message || 'Ошибка загрузки данных')
     } finally {

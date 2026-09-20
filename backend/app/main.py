@@ -1,14 +1,17 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 from app.config import get_settings
-from app.api import auth, analytics
+from app.api import auth, analytics, profile, privacy, sources
 from app.database import init_db, close_db, AsyncSessionLocal
 from app.services.scraper import scraper_service, seed_initial_sources
+from app.services.parsers import parse_all_sources
 from app.websocket import manager
 
 settings = get_settings()
@@ -27,6 +30,16 @@ async def scheduled_scraper_job():
     logger.info("Running scheduled scraper job")
     async with AsyncSessionLocal() as db:
         await scraper_service.run_scraper(db)
+
+
+async def scheduled_parser_job():
+    """Background job that runs dedicated source parsers and saves to DB."""
+    logger.info("Running dedicated parser job")
+    async with AsyncSessionLocal() as db:
+        try:
+            await scraper_service.scrape_with_parsers(db)
+        except Exception as e:
+            logger.error(f"Parser job error: {e}")
 
 
 async def startup_initialization():
@@ -48,12 +61,22 @@ async def startup_initialization():
         name="News Scraper",
         replace_existing=True,
     )
+    scheduler.add_job(
+        scheduled_parser_job,
+        trigger=IntervalTrigger(minutes=10),
+        id="parser_job",
+        name="Dedicated Source Parsers",
+        replace_existing=True,
+    )
     scheduler.start()
-    logger.info("Scheduler started with 15 min interval")
+    logger.info("Scheduler started with 15/10 min interval")
 
-    # Run scraper immediately on startup
+    # Run scrapers immediately on startup
     logger.info("Running initial scraper job...")
     await scheduled_scraper_job()
+
+    logger.info("Running initial parser job...")
+    await scheduled_parser_job()
 
 
 async def shutdown_cleanup():
@@ -81,7 +104,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -89,6 +112,12 @@ app.add_middleware(
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(analytics.router, prefix="/api")
+app.include_router(profile.router)
+app.include_router(privacy.router, prefix="/api")
+app.include_router(sources.router, prefix="/api")
+
+uploads_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
+app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 
 
 @app.websocket("/ws")

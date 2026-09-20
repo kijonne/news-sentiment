@@ -15,45 +15,35 @@ const SentimentBadge = ({ label }) => {
 
 const ArticleCard = ({ article }) => (
   <article className="card p-4 hover:shadow-md transition-shadow">
-    <div className="flex gap-4">
-      {article.image_url && (
-        <img
-          src={article.image_url}
-          alt=""
-          className="w-24 h-24 object-cover rounded-lg flex-shrink-0"
-          loading="lazy"
-        />
-      )}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{article.title}</h3>
-          {article.sentiment_label && <SentimentBadge label={article.sentiment_label} />}
-        </div>
-        <p className="mt-2 text-sm text-gray-600 line-clamp-2">
-          {article.summary || article.content?.slice(0, 200) || 'No summary available'}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
+    <div className="min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{article.title}</h3>
+        {article.sentiment_label && <SentimentBadge label={article.sentiment_label} />}
+      </div>
+      <p className="mt-2 text-sm text-gray-600 line-clamp-2">
+        {article.summary || article.content?.slice(0, 200) || 'No summary available'}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
+        <span className="flex items-center gap-1">
+          {article.source?.name || 'Unknown source'}
+        </span>
+        <span>{formatDistanceToNow(parseISO(article.published_at), { addSuffix: true })}</span>
+        {article.sentiment_score !== null && (
           <span className="flex items-center gap-1">
-            {article.source?.name || 'Unknown source'}
+            Score: <span className="font-mono font-medium">{article.sentiment_score.toFixed(2)}</span>
           </span>
-          <span>{formatDistanceToNow(parseISO(article.published_at), { addSuffix: true })}</span>
-          {article.sentiment_score !== null && (
-            <span className="flex items-center gap-1">
-              Score: <span className="font-mono font-medium">{article.sentiment_score.toFixed(2)}</span>
-            </span>
-          )}
-        </div>
-        <div className="mt-3 flex gap-2">
-          <a
-            href={article.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-secondary text-sm flex items-center gap-1"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Read article
-          </a>
-        </div>
+        )}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <a
+          href={article.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary text-sm flex items-center gap-1"
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          Read article
+        </a>
       </div>
     </div>
   </article>

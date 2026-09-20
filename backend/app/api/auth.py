@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import User
-from app.schemas import Token, TokenData, UserCreate, UserResponse, UserUpdate
+from app.models import User, ConsentLog
+from app.schemas import Token, TokenData, UserCreate, UserResponse, UserUpdate, PasswordChange
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -81,13 +81,61 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
         if result.scalar_one_or_none():
             raise HTTPException(status_code=400, detail="Email already registered")
 
+        if not user_data.privacy_policy_accepted:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Необходимо согласиться с Политикой конфиденциальности",
+            )
+
+        if not user_data.terms_accepted:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Необходимо принять Пользовательское соглашение",
+            )
+
+        if user_data.privacy_policy_version != settings.CONSENT_PRIVACY_POLICY_VERSION:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Неверная версия Политики конфиденциальности. Текущая версия: {settings.CONSENT_PRIVACY_POLICY_VERSION}",
+            )
+
+        if user_data.terms_version != settings.CONSENT_TERMS_VERSION:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Неверная версия Пользовательского соглашения. Текущая версия: {settings.CONSENT_TERMS_VERSION}",
+            )
+
         hashed_password = get_password_hash(user_data.password)
+        now = datetime.utcnow()
         user = User(
             email=user_data.email,
             hashed_password=hashed_password,
             full_name=user_data.full_name,
+            privacy_policy_accepted=True,
+            privacy_policy_version=user_data.privacy_policy_version,
+            privacy_policy_accepted_at=now,
+            terms_accepted=True,
+            terms_version=user_data.terms_version,
+            terms_accepted_at=now,
         )
         db.add(user)
+        await db.flush()
+
+        consent_log_1 = ConsentLog(
+            user_id=user.id,
+            consent_type="privacy_policy",
+            action="accepted",
+            version=user_data.privacy_policy_version,
+        )
+        consent_log_2 = ConsentLog(
+            user_id=user.id,
+            consent_type="terms",
+            action="accepted",
+            version=user_data.terms_version,
+        )
+        db.add(consent_log_1)
+        db.add(consent_log_2)
+
         await db.commit()
         await db.refresh(user)
         return user
@@ -146,3 +194,21 @@ async def update_user_me(
     await db.commit()
     await db.refresh(current_user)
     return current_user
+
+
+@router.post("/change-password", response_model=Token)
+async def change_password(
+    password_data: PasswordChange,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    if not verify_password(password_data.old_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Неверный текущий пароль",
+        )
+
+    current_user.hashed_password = get_password_hash(password_data.new_password)
+    await db.commit()
+    await db.refresh(current_user)
+    return {"access_token": "", "token_type": "bearer"}

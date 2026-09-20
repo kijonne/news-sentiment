@@ -42,6 +42,9 @@ frontend/dist/
 frontend/build/
 frontend/.vite/
 
+# Uploaded user files
+backend/uploads/
+
 # Docker
 docker-compose.override.yml
 
@@ -54,3 +57,4 @@ htmlcov/
 *.egg-info/
 dist/
 build/
+.aider*

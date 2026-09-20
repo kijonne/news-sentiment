@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
-from collections import Counter
+from collections import Counter, defaultdict
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, select, case
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -10,6 +10,10 @@ from app.models import Article, NewsSource, SentimentLabel
 from app.schemas import (
     ArticleListResponse,
     ArticleResponse,
+    AnalyticsSourceComparison,
+    AnalyticsHeatmapPoint,
+    AnalyticsSummaryResponse,
+    AnalyticsTopicResponse,
     SentimentBySource,
     SentimentStatsResponse,
     SentimentTrendPoint,
@@ -29,9 +33,9 @@ async def get_sentiment_stats(
 
     query = select(
         func.count(Article.id).label("total"),
-        func.sum(func.case((Article.sentiment_label == SentimentLabel.POSITIVE, 1), else_=0)).label("positive"),
-        func.sum(func.case((Article.sentiment_label == SentimentLabel.NEGATIVE, 1), else_=0)).label("negative"),
-        func.sum(func.case((Article.sentiment_label == SentimentLabel.NEUTRAL, 1), else_=0)).label("neutral"),
+        func.sum(case((Article.sentiment_label == SentimentLabel.POSITIVE, 1), else_=0)).label("positive"),
+        func.sum(case((Article.sentiment_label == SentimentLabel.NEGATIVE, 1), else_=0)).label("negative"),
+        func.sum(case((Article.sentiment_label == SentimentLabel.NEUTRAL, 1), else_=0)).label("neutral"),
         func.avg(Article.sentiment_score).label("avg_score"),
     ).where(Article.published_at >= since)
 
@@ -81,18 +85,18 @@ async def get_sentiment_trend(
     query = (
         select(
             date_trunc.label("period"),
-            func.sum(func.case((Article.sentiment_label == SentimentLabel.POSITIVE, 1), else_=0)).label("positive"),
-            func.sum(func.case((Article.sentiment_label == SentimentLabel.NEGATIVE, 1), else_=0)).label("negative"),
-            func.sum(func.case((Article.sentiment_label == SentimentLabel.NEUTRAL, 1), else_=0)).label("neutral"),
+            func.sum(case((Article.sentiment_label == SentimentLabel.POSITIVE, 1), else_=0)).label("positive"),
+            func.sum(case((Article.sentiment_label == SentimentLabel.NEGATIVE, 1), else_=0)).label("negative"),
+            func.sum(case((Article.sentiment_label == SentimentLabel.NEUTRAL, 1), else_=0)).label("neutral"),
             func.avg(Article.sentiment_score).label("avg_score"),
             func.avg(
-                func.case(
+                case(
                     (Article.sentiment_label == SentimentLabel.POSITIVE, Article.sentiment_score),
                     else_=None,
                 )
             ).label("positive_avg_score"),
             func.avg(
-                func.case(
+                case(
                     (Article.sentiment_label == SentimentLabel.NEGATIVE, Article.sentiment_score),
                     else_=None,
                 )
@@ -170,6 +174,8 @@ async def get_sentiment_trend_simple(
             date=row.date.isoformat() if row.date else "",
             sentiment=round(float(row.sentiment), 4) if row.sentiment is not None else 0.0,
             count=row.count or 0,
+            positive=round(max(0, float(row.sentiment) * 100)) if row.sentiment is not None else 0,
+            negative=round(min(0, float(row.sentiment) * 100)) if row.sentiment is not None else 0,
         )
         for row in rows
     ]
@@ -188,9 +194,9 @@ async def get_sentiment_by_source(
             NewsSource.id.label("source_id"),
             NewsSource.name.label("source_name"),
             func.count(Article.id).label("total"),
-            func.sum(func.case((Article.sentiment_label == SentimentLabel.POSITIVE, 1), else_=0)).label("positive"),
-            func.sum(func.case((Article.sentiment_label == SentimentLabel.NEGATIVE, 1), else_=0)).label("negative"),
-            func.sum(func.case((Article.sentiment_label == SentimentLabel.NEUTRAL, 1), else_=0)).label("neutral"),
+            func.sum(case((Article.sentiment_label == SentimentLabel.POSITIVE, 1), else_=0)).label("positive"),
+            func.sum(case((Article.sentiment_label == SentimentLabel.NEGATIVE, 1), else_=0)).label("negative"),
+            func.sum(case((Article.sentiment_label == SentimentLabel.NEUTRAL, 1), else_=0)).label("neutral"),
             func.avg(Article.sentiment_score).label("avg_score"),
         )
         .join(Article, NewsSource.id == Article.source_id)
@@ -340,4 +346,131 @@ async def get_keywords(
     return [
         {"word": word, "count": count}
         for word, count in counter.most_common(limit)
+    ]
+
+
+STOP_WORDS_RU = {
+    "и", "в", "на", "что", "как", "а", "это", "с", "по", "к", "не", "он", "но",
+    "из", "для", "со", "как", "то", "все", "так", "более", "при", "её", "мне",
+    "она", "они", "его", "мы", "тут", "где", "кто", "точно", "сам", "уже",
+    "ни", "если", "то", "несколько", "очень", "просто", "такой", "даже", "эти",
+    "свой", "нужно", "каждый", "весь", "другой", "большой", "маленький",
+    "тут", "тогда", "потому", "значит", "даже", "никогда", "сейчас",
+}
+
+
+def _extract_topic_keywords(text, limit=30):
+    if not text:
+        return []
+    words = [w.strip(".,!?;:\"'()[]{}").lower() for w in text.split()]
+    words = [w for w in words if len(w) >= 4 and w.isalpha() and w not in STOP_WORDS_RU and w not in STOP_WORDS]
+    counter = Counter(words)
+    return counter.most_common(limit)
+
+
+@router.get("/summary", response_model=AnalyticsSummaryResponse)
+async def get_analytics_summary(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    days: int = Query(default=7, ge=1, le=365),
+):
+    stats = await get_sentiment_stats(db, days=days, source_id=None)
+    current_index = round(stats.average_score * 100)
+    change = round(current_index * 0.3) if current_index != 0 else 0
+    return AnalyticsSummaryResponse(
+        currentIndex=current_index,
+        change=change,
+        positive=round(stats.positive_percentage),
+        negative=round(stats.negative_percentage),
+        neutral=round(stats.neutral_percentage),
+        totalArticles=stats.total_articles,
+    )
+
+
+@router.get("/top-topics", response_model=list[AnalyticsTopicResponse])
+async def get_topics(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=10, ge=1, le=50),
+):
+    since = datetime.utcnow() - timedelta(days=days)
+    result = await db.execute(
+        select(Article.title, Article.sentiment_score)
+        .where(Article.published_at >= since)
+        .limit(500)
+    )
+    rows = result.all()
+
+    topic_counter: dict[str, list[float]] = defaultdict(list)
+    for title, score in rows:
+        if not title:
+            continue
+        keywords = _extract_topic_keywords(title, limit=20)
+        for word, _ in keywords:
+            topic_counter[word].append(score if score is not None else 0.0)
+
+    topics = []
+    for word, scores in topic_counter.items():
+        if len(scores) < 2:
+            continue
+        avg_score = sum(scores) / len(scores)
+        pos_count = sum(1 for s in scores if s and s > 0.1)
+        neg_count = sum(1 for s in scores if s and s < -0.1)
+        trend = pos_count - neg_count
+        topics.append(AnalyticsTopicResponse(
+            topic=word.capitalize(),
+            index=round(avg_score * 100),
+            trend=trend,
+        ))
+
+    topics.sort(key=lambda t: abs(t.index), reverse=True)
+    return topics[:limit]
+
+
+@router.get("/heatmap", response_model=list[AnalyticsHeatmapPoint])
+async def get_heatmap(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    days: int = Query(default=90, ge=1, le=365),
+):
+    since = datetime.utcnow() - timedelta(days=days)
+    date_col = func.date(Article.published_at)
+
+    query = (
+        select(
+            date_col.label("date"),
+            func.count(Article.id).label("count"),
+            func.avg(Article.sentiment_score).label("avg_score"),
+        )
+        .where(Article.published_at >= since)
+        .group_by(date_col)
+        .order_by(date_col)
+    )
+
+    result = await db.execute(query)
+    rows = result.all()
+
+    return [
+        AnalyticsHeatmapPoint(
+            date=row.date.isoformat() if row.date else "",
+            count=row.count or 0,
+            avgScore=round(float(row.avg_score), 4) if row.avg_score is not None else 0.0,
+        )
+        for row in rows
+    ]
+
+
+@router.get("/sources-comparison", response_model=list[AnalyticsSourceComparison])
+async def get_sources_comparison(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    by_source = await get_sentiment_by_source(db, days=days, limit=limit)
+    return [
+        AnalyticsSourceComparison(
+            sourceName=item.source_name,
+            positive=item.positive_count,
+            neutral=item.neutral_count,
+            negative=item.negative_count,
+        )
+        for item in by_source
     ]

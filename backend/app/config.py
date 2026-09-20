@@ -35,7 +35,19 @@ class Settings(BaseSettings):
     SCRAPER_INTERVAL_MINUTES: int = 30
     SENTIMENT_BATCH_SIZE: int = 50
 
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    TELEGRAM_BOT_TOKEN: str = Field(
+        default="",
+        description="Telegram bot token for anomaly notifications",
+    )
+    TELEGRAM_CHAT_ID: str = Field(
+        default="",
+        description="Telegram chat ID for notifications",
+    )
+
+    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174"]
+
+    CONSENT_PRIVACY_POLICY_VERSION: str = "1.0"
+    CONSENT_TERMS_VERSION: str = "1.0"
 
 
 @lru_cache

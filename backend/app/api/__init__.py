@@ -1,3 +1,3 @@
-from app.api import auth, analytics
+from app.api import auth, analytics, profile, privacy, sources
 
-__all__ = ["auth", "analytics"]
+__all__ = ["auth", "analytics", "profile", "privacy", "sources"]

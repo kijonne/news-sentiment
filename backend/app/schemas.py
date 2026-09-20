@@ -20,6 +20,10 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=100)
+    privacy_policy_accepted: bool = True
+    privacy_policy_version: str = Field(min_length=1, max_length=20)
+    terms_accepted: bool = True
+    terms_version: str = Field(min_length=1, max_length=20)
 
 
 class UserUpdate(BaseModel):
@@ -27,17 +31,53 @@ class UserUpdate(BaseModel):
     is_active: Optional[bool] = None
 
 
+class PasswordChange(BaseModel):
+    old_password: str = Field(min_length=8, max_length=100)
+    new_password: str = Field(min_length=8, max_length=100)
+
+
 class UserInDB(UserBase):
     id: int
+    name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    role: str = "analyst"
     is_active: bool
     is_superuser: bool
     created_at: datetime
+    privacy_policy_accepted: bool = False
+    privacy_policy_version: str = ""
+    privacy_policy_accepted_at: Optional[datetime] = None
+    terms_accepted: bool = False
+    terms_version: str = ""
+    terms_accepted_at: Optional[datetime] = None
+    telegram_notifications_enabled: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class UserResponse(UserInDB):
     pass
+
+
+class ProfileResponse(BaseModel):
+    id: int
+    name: Optional[str] = None
+    email: EmailStr
+    avatarUrl: Optional[str] = None
+    role: str = "analyst"
+    createdAt: Optional[datetime] = None
+    privacyPolicyAccepted: bool = False
+    privacyPolicyVersion: str = ""
+    termsAccepted: bool = False
+    termsVersion: str = ""
+    telegramNotificationsEnabled: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProfileUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=255)
+    email: Optional[EmailStr] = None
 
 
 class NewsSourceBase(BaseModel):
@@ -163,6 +203,36 @@ class SentimentTrendResponse(BaseModel):
     date: str
     sentiment: float
     count: int
+    positive: Optional[float] = None
+    negative: Optional[float] = None
+
+
+class AnalyticsSummaryResponse(BaseModel):
+    currentIndex: int
+    change: int
+    positive: int
+    negative: int
+    neutral: int
+    totalArticles: int = 0
+
+
+class AnalyticsTopicResponse(BaseModel):
+    topic: str
+    index: int
+    trend: int
+
+
+class AnalyticsHeatmapPoint(BaseModel):
+    date: str
+    count: int
+    avgScore: float
+
+
+class AnalyticsSourceComparison(BaseModel):
+    sourceName: str
+    positive: int
+    neutral: int
+    negative: int
 
 
 class SentimentBySource(BaseModel):
@@ -188,3 +258,41 @@ class HealthResponse(BaseModel):
     status: str
     timestamp: datetime
     version: str = "1.0.0"
+
+
+class ConsentDocumentStatus(BaseModel):
+    accepted: bool
+    version: str
+    accepted_at: Optional[str] = None
+
+
+class ConsentStatusResponse(BaseModel):
+    privacy_policy: ConsentDocumentStatus
+    terms: ConsentDocumentStatus
+    telegram_notifications: bool
+
+
+class ConsentLogEntry(BaseModel):
+    id: int
+    consent_type: str
+    action: str
+    version: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ConsentLogListResponse(BaseModel):
+    items: list[ConsentLogEntry]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class TelegramConsentUpdate(BaseModel):
+    enabled: bool
+
+
+class ConsentWithdrawRequest(BaseModel):
+    consent_type: str = Field(..., pattern=r"^[a-z_]+$")

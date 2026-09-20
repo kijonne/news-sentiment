@@ -20,6 +20,13 @@ class SentimentLabel(str, PyEnum):
     NEUTRAL = "neutral"
 
 
+class UserRole(str, PyEnum):
+    ADMIN = "admin"
+    ANALYST = "analyst"
+    EDITOR = "editor"
+    USER = "user"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -27,6 +34,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    role: Mapped[str] = mapped_column(String(50), default="analyst", nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     is_superuser: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -36,7 +45,80 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
+    privacy_policy_accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
+    privacy_policy_version: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    privacy_policy_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    terms_accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
+    terms_version: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    telegram_notifications_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
+
     articles: Mapped[list["Article"]] = relationship(back_populates="author", lazy="selectin")
+    consent_logs: Mapped[list["ConsentLog"]] = relationship(
+        back_populates="user", lazy="selectin"
+    )
+
+    @property
+    def name(self) -> str | None:
+        return self.full_name
+
+    @property
+    def avatarUrl(self) -> str | None:
+        return self.avatar_url
+
+    @property
+    def privacyPolicyAccepted(self) -> bool:
+        return self.privacy_policy_accepted
+
+    @property
+    def privacyPolicyVersion(self) -> str | None:
+        return self.privacy_policy_version
+
+    @property
+    def privacyPolicyAcceptedAt(self) -> datetime | None:
+        return self.privacy_policy_accepted_at
+
+    @property
+    def termsAccepted(self) -> bool:
+        return self.terms_accepted
+
+    @property
+    def termsVersion(self) -> str | None:
+        return self.terms_version
+
+    @property
+    def termsAcceptedAt(self) -> datetime | None:
+        return self.terms_accepted_at
+
+    @property
+    def telegramNotificationsEnabled(self) -> bool:
+        return self.telegram_notifications_enabled
+
+
+class ConsentLog(Base):
+    __tablename__ = "consent_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    consent_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    action: Mapped[str] = mapped_column(String(50), nullable=False)
+    version: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    user: Mapped["User"] = relationship(back_populates="consent_logs", lazy="selectin")
+
+    __table_args__ = (
+        Index("ix_consent_logs_user", "user_id", "created_at"),
+    )
+
 
 
 class NewsSource(Base):
