@@ -13,6 +13,7 @@ import TermsPage from './pages/TermsPage'
 import Footer from './components/Footer'
 import Dashboard from './components/Dashboard'
 import Sources from './components/Sources'
+import Layout from './components/Layout'  // Импортируем компонент Layout
 import {
   BarChart3,
   Search,
