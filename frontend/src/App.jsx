@@ -452,6 +452,7 @@ export default function App() {
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/copyright" element={<CopyrightPage />} />
+      <Route path="/sources" element={<Sources />} />  // Добавлен маршрут для страницы "Источники"
       <Route path="*" element={<AppContent />} />
     </Routes>
   )
