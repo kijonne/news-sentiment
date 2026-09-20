@@ -11,6 +11,8 @@ import CopyrightPage from './pages/CopyrightPage'
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
 import Footer from './components/Footer'
+import Dashboard from './components/Dashboard'
+import Sources from './components/Sources'
 import {
   BarChart3,
   Search,
@@ -196,6 +198,8 @@ function AppContent() {
         return <AnalyticsPage activeItem={activeItem} onSetActiveItem={setActiveItem} />;
       case 'Настройки':
         return <Settings />;
+      case 'Источники':
+        return <Sources />;
       default:
         if (loading) return <LoadingDisplay />;
         if (error) return <ErrorDisplay message={error} />;
