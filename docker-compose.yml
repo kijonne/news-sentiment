@@ -68,6 +68,16 @@ services:
     depends_on:
       - backend
 
-volumes:
-  postgres_data:
-  redis_data:
+  tg_bot:
+    build:
+      context: ./tg_bot
+    container_name: news-sentiment-tg_bot
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - BACKEND_URL=${BACKEND_URL}
+    depends_on:
+      - backend
+    volumes:
+      - ./tg_bot:/app
+    env_file:
+      - .env
