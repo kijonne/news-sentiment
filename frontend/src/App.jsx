@@ -28,7 +28,7 @@ import StatsGrid from './components/StatsGrid'
 import ChartsSection from './components/ChartsSection'
 import NewsFeed from './components/NewsFeed'
 import RightSidebar from './components/RightSidebar'
-
+ 
 const navigation = [
   { label: 'Главная', icon: BarChart3 },
   { label: 'Аналитика', icon: BarChart2 },
@@ -88,9 +88,17 @@ function AppContent({ initialItem = 'Главная' }) {
   const [words, setWords] = useState([])
   const [topSources, setTopSources] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(null)
   const [warning, setWarning] = useState(null)
   const [authView, setAuthView] = useState('login')
+  const [searchResults, setSearchResults] = useState([])
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [searchActive, setSearchActive] = useState(false)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalCount, setTotalCount] = useState(0)
+  const PAGE_SIZE = 25
   const requestRef = useRef(0)
 
   const safeArray = (data) => {
@@ -106,14 +114,37 @@ function AppContent({ initialItem = 'Главная' }) {
     return detail || reason?.message || 'Не удалось загрузить данные'
   }
 
-  const loadData = useCallback(async () => {
+  const handleSearch = async () => {
+    const query = searchQuery.trim()
+    if (!query) {
+      setSearchActive(false)
+      setSearchResults([])
+      return
+    }
+    setSearchActive(true)
+    setSearchLoading(true)
+    try {
+      const response = await api.get(`/analytics/articles?search=${encodeURIComponent(query)}&page_size=25&page=1`)
+      setSearchResults(response.data?.items || response.data || [])
+    } catch {
+      setSearchResults([])
+    } finally {
+      setSearchLoading(false)
+    }
+  }
+
+  const loadData = useCallback(async (pageNum = 1) => {
     const requestId = requestRef.current + 1
     requestRef.current = requestId
     setError(null)
-    setLoading(true)
+    if (pageNum === 1) {
+      setLoading(true)
+    } else {
+      setLoadingMore(true)
+    }
 
     const requests = [
-      { name: 'новости', request: api.get('/analytics/articles?page_size=50') },
+      { name: 'новости', request: api.get(`/analytics/articles?page_size=25&page=${pageNum}`) },
       { name: 'тренд', request: api.get('/analytics/trend?days=7&interval=day') },
       { name: 'источники', request: api.get('/analytics/by-source?days=7&limit=20') },
       { name: 'ключевые слова', request: api.get('/analytics/keywords?limit=10') },
@@ -127,10 +158,17 @@ function AppContent({ initialItem = 'Главная' }) {
 
     if (articlesRes.status === 'fulfilled') {
       const payload = articlesRes.value.data || {}
-      setArticles(safeArray(payload.items || payload.articles || payload))
+      const items = safeArray(payload.items || payload.articles || payload)
+      setTotalPages(payload.total_pages ?? 0)
+      setTotalCount(payload.total ?? items.length)
+      if (pageNum === 1) {
+        setArticles(items)
+      } else {
+        setArticles((prev) => [...prev, ...items])
+      }
     } else {
       failed.push('новости')
-      setArticles([])
+      if (pageNum === 1) setArticles([])
     }
 
     if (trendRes.status === 'fulfilled') {
@@ -173,13 +211,24 @@ function AppContent({ initialItem = 'Главная' }) {
     setError(allFailed ? `Не удалось загрузить: ${failed.join(', ')}` : null)
     setWarning(failed.length && !allFailed ? `Часть данных не загрузилась: ${failed.join(', ')}` : null)
     setLoading(false)
+    setLoadingMore(false)
   }, [])
+
+  const loadMore = useCallback(() => {
+    const nextPage = page + 1
+    setPage(nextPage)
+    loadData(nextPage)
+  }, [page, loadData])
 
   useEffect(() => {
     if (!user) return undefined
 
-    loadData()
-    const interval = setInterval(loadData, 60000)
+    setPage(1)
+    loadData(1)
+    const interval = setInterval(() => {
+      setPage(1)
+      loadData(1)
+    }, 60000)
     return () => {
       requestRef.current += 1
       clearInterval(interval)
@@ -220,6 +269,42 @@ function AppContent({ initialItem = 'Главная' }) {
       case 'Источники':
         return <Sources />;
       default:
+        if (searchActive && searchLoading) return <LoadingDisplay />;
+        if (searchActive) {
+          if (searchResults.length === 0) {
+            return (
+              <div className="flex min-h-[300px] items-center justify-center">
+                <div className="text-center">
+                  <Search className="mx-auto h-12 w-12 text-slate-300" />
+                  <h3 className="mt-4 text-lg font-semibold text-slate-800">Ничего не найдено</h3>
+                  <p className="mt-2 text-sm text-slate-500">По запросу &quot;{searchQuery}&quot; ничего не найдено</p>
+                </div>
+              </div>
+            );
+          }
+          return (
+            <>
+              <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                    Результаты поиска
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500">
+                    По запросу &quot;{searchQuery}&quot; — найдено {searchResults.length}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-12 gap-6">
+                <div className="col-span-12 xl:col-span-9 space-y-6">
+                  <NewsFeed articles={searchResults} />
+                </div>
+                <aside className="col-span-12 xl:col-span-3 space-y-6" aria-label="Дополнительная аналитика">
+                  <RightSidebar words={words} sources={topSources} />
+                </aside>
+              </div>
+            </>
+          );
+        }
         if (loading) return <LoadingDisplay />;
         if (error) return <ErrorDisplay message={error} />;
         return (
@@ -243,6 +328,21 @@ function AppContent({ initialItem = 'Главная' }) {
                 <StatsGrid articles={articles} />
                 <ChartsSection trendData={trendData} sourceData={sourceData} />
                 <NewsFeed articles={articles} />
+                {loadingMore && (
+                  <div className="flex items-center justify-center gap-2 py-4">
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary-300 border-t-primary-600" />
+                    <span className="text-sm text-slate-500">Загрузка новостей...</span>
+                  </div>
+                )}
+                {!loadingMore && page < totalPages && (
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    className="w-full rounded-xl border border-slate-200 bg-white py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:border-slate-300"
+                  >
+                    Показать больше
+                  </button>
+                )}
               </div>
               <aside className="col-span-12 xl:col-span-3 space-y-6" aria-label="Дополнительная аналитика">
                 <RightSidebar words={words} sources={topSources} />
@@ -270,16 +370,8 @@ function AppContent({ initialItem = 'Главная' }) {
   return (
     <>
       <div className="min-h-screen bg-[#F4F6F9] dark:bg-slate-950">
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-[#EAF4FF] dark:bg-slate-900 lg:flex">
-          <div className="flex h-20 items-center gap-3 px-5">
-            <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-sm">
-              <BarChart3 className="h-6 w-6" strokeWidth={2.5} />
-            </div>
-            <div>
-              <p className="text-lg font-bold tracking-tight text-slate-900">MoodNews</p>
-              <p className="text-xs font-medium text-primary-700">Аналитика новостей</p>
-            </div>
-          </div>
+<aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-[#EAF4FF] dark:bg-slate-900 lg:flex">
+          <img src="/MoodNewsLogo.svg" alt="MoodNews" className="h-auto" style={{ width: '170px', marginLeft: '34px', marginRight: '16px', marginTop: '6px' }} />
 
           <nav className="mt-7 flex-1 space-y-2 px-3" aria-label="Основная навигация">
             {navigation.map(({ label, icon: Icon }) => (
@@ -337,9 +429,18 @@ function AppContent({ initialItem = 'Главная' }) {
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === 'Enter') handleSearch() }}
                   placeholder="Поиск новостей, тем и источниками..."
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-primary-300 focus:bg-white focus:ring-4 focus:ring-primary-100"
+                  className="h-11 w-full rounded-xl border border-primary-800 bg-primary-800 pl-11 pr-10 text-sm text-white outline-none transition placeholder:text-primary-200 focus:border-primary-600 focus:bg-primary-700 focus:ring-2 focus:ring-primary-500"
                 />
+                <button
+                  type="button"
+                  onClick={handleSearch}
+                  aria-label="Искать"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                >
+                  <Search className="h-5 w-5" />
+                </button>
               </div>
 
               <div className="flex items-center gap-3">

@@ -1,135 +1,212 @@
-# News Sentiment Monolith
+# News Sentiment Analysis Platform
 
-A full-stack news sentiment analysis application built with FastAPI, React, PostgreSQL, and Redis.
+![News Sentiment Analysis](https://via.placeholder.com/800x200?text=News+Sentiment+Analysis+Platform)
 
-## Architecture
+## Badges
 
-```
-news-sentiment-monolith/
-├── backend/
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py             # FastAPI entry point with APScheduler
-│   │   ├── config.py           # Pydantic settings
-│   │   ├── database.py         # Async SQLAlchemy setup
-│   │   ├── models.py           # SQLAlchemy 2.0 models
-│   │   ├── schemas.py          # Pydantic schemas
-│   │   ├── api/
-│   │   │   ├── __init__.py
-│   │   │   ├── auth.py         # JWT authentication
-│   │   │   └── analytics.py    # Analytics endpoints
-│   │   └── services/
-│   │       ├── __init__.py
-│   │       ├── scraper.py      # RSS/HTML scraper
-│   │       └── sentiment.py    # Sentiment analysis (dostoevsky + VADER)
-│   ├── alembic/                # Database migrations
-│   ├── alembic.ini
-│   ├── Dockerfile
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── components/         # React components
-│   │   ├── hooks/              # Custom hooks
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   ├── tailwind.config.js
-│   └── Dockerfile
-├── .env
-├── .env.example
-└── docker-compose.yml
-```
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Backend: FastAPI](https://img.shields.io/badge/backend-FastAPI-009688)](https://fastapi.tiangolo.com/)
+[![Frontend: React](https://img.shields.io/badge/frontend-React-61DAFB)](https://reactjs.org/)
+[![Database: PostgreSQL](https://img.shields.io/badge/database-PostgreSQL-4169E1)](https://www.postgresql.org/)
+[![Cache: Redis](https://img.shields.io/badge/cache-Redis-DC382D)](https://redis.io/)
 
-## Quick Start
+## One-liner
+A full-stack web application that scrapes news from multiple sources, performs sentiment analysis using NLP models, and provides real-time analytics dashboards for media monitoring and public opinion tracking.
 
-### Using Docker Compose (Recommended)
+## Table of Contents
+- [Features](#features)
+- [Getting Started](#getting-started)
+- [Usage](#usage)
+- [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Contributing](#contributing)
+- [License](#license)
 
+## Features
+
+- **Multi-source News Aggregation**: Scrapes news from RSS feeds and websites (RBC, Kommersant, RIA, Lenta, etc.)
+- **Dual-language Sentiment Analysis**: Uses Russian-specific models (dostoevsky) and English models (VADER/Transformers)
+- **Real-time Analytics Dashboard**: Interactive charts showing sentiment trends, source distribution, and keyword analysis
+- **User Authentication**: Secure JWT-based auth with role-based access (user, analyst, admin)
+- **Telegram Alerts**: Configurable bot for notifications on significant sentiment shifts
+- **Scheduled Processing**: Automated scraping and analysis via APScheduler (15/10 minute intervals)
+- **Responsive UI**: Built with React, Tailwind CSS, and Recharts for seamless experience across devices
+- **RESTful API**: Well-documented FastAPI endpoints with Swagger UI
+- **Dockerized Deployment**: Easy setup with docker-compose for development and production
+
+## Getting Started
+
+### Prerequisites
+- Docker and Docker Compose (for containerized deployment)
+- OR
+- Python 3.11+ and Node.js 18+ (for manual setup)
+- Git
+
+### Installation
+
+#### Option 1: Docker Compose (Recommended)
 ```bash
+# Clone the repository
+git clone https://github.com/your-username/news-sentiment.git
+cd news-sentiment
+
 # Start all services
 docker-compose up -d
 
 # View logs
 docker-compose logs -f
-
-# Stop services
-docker-compose down
 ```
 
 Services will be available at:
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
+- API Documentation: http://localhost:8000/docs
 
-### Manual Setup
+#### Option 2: Manual Setup
 
-#### Backend
-
+##### Backend
 ```bash
 cd backend
-
-# Create virtual environment
 python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
+source venv/bin/activate  # Linux/Mac
+# venv\Scripts\activate  # Windows
 
-# Install dependencies
 pip install -r requirements.txt
-
-# Copy environment file
 cp ../.env.example .env
-# Edit .env with your settings
+# Edit .env with your settings (database credentials, secret keys, etc.)
 
-# Run migrations
+# Run database migrations
 alembic upgrade head
 
-# Start server
+# Start the server
 uvicorn app.main:app --reload
 ```
 
-#### Frontend
-
+##### Frontend
 ```bash
 cd frontend
-
-# Install dependencies
 npm install  # or pnpm install
-
-# Start dev server
-npm run dev
+npm run dev  # Starts Vite dev server on http://localhost:5173
 ```
 
-## Features
+## Usage
 
-- **Authentication**: JWT-based auth with registration and login
-- **News Scraping**: Automatic RSS/HTML scraping with configurable intervals
-- **Sentiment Analysis**: Dual-model analysis (dostoevsky for Russian, VADER for English)
-- **Analytics Dashboard**: Real-time charts with Recharts
-- **Article Browser**: Filterable, paginated article list
-- **Scheduled Jobs**: APScheduler for periodic scraping
+### API Examples
+```bash
+# Get current sentiment statistics
+curl -X GET "http://localhost:8000/api/analytics/stats"
 
-## API Endpoints
+# Get sentiment trend over last 7 days
+curl -X GET "http://localhost:8000/api/analytics/trend?days=7"
 
-### Authentication
-- `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - Login (returns JWT)
-- `GET /api/auth/me` - Get current user
-- `PATCH /api/auth/me` - Update profile
+# Get articles with pagination
+curl -X GET "http://localhost:8000/api/analytics/articles?page=1&page_size=25"
 
-### Analytics
-- `GET /api/analytics/stats` - Overall sentiment statistics
-- `GET /api/analytics/trend` - Sentiment trend over time
-- `GET /api/analytics/by-source` - Sentiment grouped by source
-- `GET /api/analytics/articles` - Paginated article list
-- `GET /api/analytics/articles/{id}` - Single article
-- `GET /api/analytics/sources` - List news sources
+# Trigger manual scraping
+curl -X POST "http://localhost:8000/api/scraper/run"
+```
 
-### Scraper
-- `GET /api/scraper/status` - Scraper status
-- `POST /api/scraper/run` - Trigger manual scrape
+### Web Interface
+1. Register a new account at `/register`
+2. Login at `/login`
+3. Navigate through:
+   - **Home**: News feed with sentiment coloring
+   - **Analytics**: Charts and trends
+   - **Sources**: Manage news sources (admin/analyst)
+   - **Settings**: User preferences and Telegram notifications
 
-## Environment Variables
+## Tech Stack
 
-See `.env.example` for all available options.
+### Frontend
+- **React 18** - UI library
+- **Vite** - Build tool and dev server
+- **Tailwind CSS** - Utility-first CSS framework
+- **React Router** - Client-side routing
+- **Axios** - HTTP client
+- **Recharts** - Charting library
+- **Lucide React** - Icon set
+- **date-fns** - Date manipulation
+- **ESLint** - Code linting
+
+### Backend
+- **FastAPI** - Web framework for APIs
+- **Uvicorn** - ASGI server
+- **SQLAlchemy** - ORM with async support
+- **PostgreSQL** - Primary database
+- **Redis** - Caching and task queuing
+- **APScheduler** - Background job scheduling
+- **Pydantic** - Data validation and settings
+- **Python-JOSE** - JWT handling
+- **Bcrypt & Passlib** - Password hashing
+- **Feedparser & BeautifulSoup4** - RSS/HTML parsing
+- **LangDetect** - Language detection
+- **Transformers & Sacremoses** - NLP models for sentiment analysis
+- **Email-validator** - Email validation
+
+### DevOps
+- **Docker** - Containerization
+- **Docker Compose** - Multi-container orchestration
+- **Alembic** - Database migrations
+- **Git** - Version control
+
+## Architecture
+
+```mermaid
+graph TD
+    A[User Browser] -->|HTTPS/WSS| B(Frontend: React/Vite)
+    B -->|REST API| C[Backend: FastAPI]
+    C -->|SQL| D[(PostgreSQL)]
+    C -->|Pub/Sub| E[(Redis)]
+    C -->|HTTP| F[News Sources: RSS/Web]
+    C -->|Telegram API| G[Telegram Bot]
+    C -->|APScheduler| H[Background Jobs: Scraping/Analysis]
+    H --> F
+    style A fill:#f9f,stroke:#333
+    style B fill:#bbf,stroke:#333
+    style C fill:#bfb,stroke:#333
+    style D fill:#fbb,stroke:#333
+    style E fill:#ffb,stroke:#333
+    style F fill:#9f9,stroke:#333
+    style G fill:#f99,stroke:#333
+    style H fill:#99f,stroke:#333
+```
+
+## Testing
+
+### Backend Tests
+```bash
+cd backend
+pytest
+```
+
+### Frontend Tests
+```bash
+cd frontend
+npm test
+```
+
+## Contributing
+
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+
+## Authors
+
+- **Lina** - [GitHub Profile](https://github.com/your-username)
 
 ## License
 
-MIT
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Acknowledgments
+
+- [FastAPI](https://fastapi.tiangolo.com/) for the amazing backend framework
+- [React](https://reactjs.org/) and the open-source frontend ecosystem
+- [dostoevsky](https://github.com/nltk/dostoevsky) and [VADER](https://github.com/cjhutto/vaderSentiment) for sentiment analysis
+- All contributors and maintainers of the libraries used in this project

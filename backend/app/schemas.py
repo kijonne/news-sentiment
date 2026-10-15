@@ -80,6 +80,66 @@ class ProfileUpdate(BaseModel):
     email: Optional[EmailStr] = None
 
 
+class SourceListItemResponse(BaseModel):
+    id: int
+    name: str
+    url: str
+    rss_url: Optional[str] = None
+    language: str
+    country: Optional[str] = None
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+    last_article_at: Optional[datetime] = None
+    articles_count: int = 0
+    avg_score: Optional[float] = None
+    share: float = 0.0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SourceListResponse(BaseModel):
+    items: list[SourceListItemResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class SourceTrendInfo(BaseModel):
+    articles_current: int = 0
+    articles_previous: int = 0
+    articles_delta: int = 0
+    avg_score_current: float = 0.0
+    avg_score_previous: float = 0.0
+    avg_score_delta: float = 0.0
+
+
+class SourceStatsResponse(BaseModel):
+    source_id: int
+    name: str
+    url: str
+    is_active: bool
+    articles: int
+    share: float
+    avg_score: float
+    positive: int = 0
+    negative: int = 0
+    neutral: int = 0
+    last_article_at: Optional[datetime] = None
+    trend: Optional[SourceTrendInfo] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SourceSummaryResponse(BaseModel):
+    total_sources: int
+    active_sources: int
+    total_articles: int
+    avg_score: float
+    last_update: Optional[datetime] = None
+
+
 class NewsSourceBase(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     url: str = Field(max_length=500)

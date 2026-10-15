@@ -94,7 +94,7 @@ const sortArticles = (articles, sortOrder) => {
 const SentimentBadge = ({ sentiment }) => {
   if (sentiment === 'negative') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-red-500 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
+      <span className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
         <ArrowDown className="h-3.5 w-3.5" strokeWidth={2.5} />
         ▼ Негативный
       </span>
@@ -103,14 +103,14 @@ const SentimentBadge = ({ sentiment }) => {
 
   if (sentiment === 'neutral') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-400 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
+      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
         Нейтральный
       </span>
     )
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
+    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
       <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
       ▲ Позитивный
     </span>
@@ -126,7 +126,7 @@ const NewsSkeleton = () => (
   </section>
 )
 
-export default function NewsFeed({ articles, total = 124, onSortChange }) {
+export default function NewsFeed({ articles, onSortChange }) {
   const [sortOrder, setSortOrder] = useState('newest')
   const newsItems = Array.isArray(articles) ? articles : []
   const sortedArticles = useMemo(() => sortArticles(newsItems, sortOrder), [newsItems, sortOrder])
@@ -142,7 +142,7 @@ export default function NewsFeed({ articles, total = 124, onSortChange }) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 id="news-feed-title" className="text-xl font-bold text-slate-900">
-            Лента новостей ({total})
+            Лента новостей ({newsItems.length})
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             Последние публикации из выбранных источников

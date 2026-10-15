@@ -2,7 +2,7 @@ import logging
 import re
 from typing import Optional
 
-import requests
+import httpx
 
 from app.config import get_settings
 
@@ -43,11 +43,11 @@ class TelegramService:
         """Check if bot is configured and token is valid."""
         return bool(self.chat_id) and self._validated
 
-    def send_message(self, text: str) -> bool:
-        """Send a message to the configured Telegram chat.
+    async def send_telegram_alert(self, text: str) -> bool:
+        """Send a message to the configured Telegram chat asynchronously.
 
         Args:
-            text: Message text to send.
+            text: Message text to send (supports HTML).
 
         Returns:
             True if message was sent successfully, False otherwise.
@@ -58,21 +58,39 @@ class TelegramService:
 
         url = f"{self.base_url}{self.bot_token}/sendMessage"
         try:
-            response = requests.post(
-                url,
-                json={
-                    "chat_id": self.chat_id,
-                    "text": text,
-                    "parse_mode": "HTML",
-                },
-                timeout=15,
-            )
-            response.raise_for_status()
-            logger.info(f"Telegram message sent to chat {self.chat_id}")
-            return True
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Telegram API error: {e}")
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.post(
+                    url,
+                    json={
+                        "chat_id": self.chat_id,
+                        "text": text,
+                        "parse_mode": "HTML",
+                    },
+                )
+                response.raise_for_status()
+                logger.info(f"Telegram message sent to chat {self.chat_id}")
+                return True
+        except httpx.RequestError as e:
+            logger.error(f"Telegram API request error: {e}")
+            return False
+        except httpx.HTTPStatusError as e:
+            logger.error(f"Telegram API HTTP error: {e.response.status_code} - {e.response.text}")
+            return False
+        except Exception as e:
+            logger.error(f"Telegram API unexpected error: {e}")
             return False
 
 
 telegram_service = TelegramService()
+
+
+async def send_telegram_alert(text: str) -> bool:
+    """Convenience function to send a Telegram alert.
+
+    Args:
+        text: Message text to send (supports HTML).
+
+    Returns:
+        True if message was sent successfully, False otherwise.
+    """
+    return await telegram_service.send_telegram_alert(text)

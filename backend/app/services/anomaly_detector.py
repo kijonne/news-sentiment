@@ -7,8 +7,9 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.models import Article, NewsSource
-from app.services.telegram import telegram_service
+from app.services.telegram import send_telegram_alert
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,9 @@ async def check_anomalies(db: AsyncSession) -> None:
     """
     global _last_alert_time
 
-    if not telegram_service.is_configured():
+    # Check if Telegram is configured
+    settings = get_settings()
+    if not settings.TELEGRAM_BOT_TOKEN or not settings.TELEGRAM_CHAT_ID:
         return
 
     # Cooldown check
@@ -86,14 +89,15 @@ async def check_anomalies(db: AsyncSession) -> None:
                 avg_change = (current_avg - previous_avg) / abs(previous_avg)
                 if avg_change < -INDEX_DROP_THRESHOLD:
                     alerts.append(
-                        f"📉 <b>Резкое падение индекса тональности!</b>\n"
-                        f"Индекс: {round(previous_avg * 100)} → {round(current_avg * 100)}\n"
+                        f"⚠️ <b>Резкое падение индекса тональности!</b>\n"
+                        f"Индекс упал до <b>{round(current_avg * 100)}</b>.\n"
                         f"Изменение: {round(avg_change * 100)}%\n"
-                        f"Период: последние {ANALYSIS_PERIOD_DAYS} день"
+                        f"Период: последние {ANALYSIS_PERIOD_DAYS} день\n"
+                        f"Проверьте ленту новостей!"
                     )
 
         for alert in alerts:
-            success = telegram_service.send_message(alert)
+            success = await send_telegram_alert(alert)
             if success:
                 _last_alert_time = datetime.utcnow()
             await asyncio.sleep(2)

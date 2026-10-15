@@ -10,14 +10,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import Article, NewsSource
+from app.models import Article, NewsSource, SentimentLabel
 from app.services.parsers.aggregator import parse_all_sources
-from app.services.sentiment import analyze_article_sentiment
+from app.services.sentiment import analyze_article_sentiment, classify_title_rubert
 from app.services.anomaly_detector import check_anomalies
 from app.websocket import manager
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+
+_LABEL_TO_ENUM = {
+    "Положительный": SentimentLabel.POSITIVE,
+    "Негативный": SentimentLabel.NEGATIVE,
+    "Нейтральный": SentimentLabel.NEUTRAL,
+}
+
+
+def _resolve_sentiment_label(rubert_label: str) -> Optional[SentimentLabel]:
+    """Преобразует строку от rubert-tiny2 в enum SentimentLabel."""
+    return _LABEL_TO_ENUM.get(rubert_label)
 
 
 class ScraperService:
@@ -133,6 +144,8 @@ class ScraperService:
 
                 text = f"{data['title']} {data.get('summary', '')} {data.get('content', '')}"
                 sentiment_score = analyze_article_sentiment(text, source.language)
+                rubert_label = classify_title_rubert(data["title"])
+                sentiment_label = _resolve_sentiment_label(rubert_label)
 
                 new_article = Article(
                     title=data["title"],
@@ -143,6 +156,7 @@ class ScraperService:
                     published_at=data["published_at"],
                     source_id=source.id,
                     sentiment_score=sentiment_score,
+                    sentiment_label=sentiment_label,
                 )
                 db.add(new_article)
                 await db.commit()
@@ -214,6 +228,8 @@ class ScraperService:
                 sentiment_score = analyze_article_sentiment(
                     text, "ru"
                 )
+                rubert_label = classify_title_rubert(data.get("title", ""))
+                sentiment_label = _resolve_sentiment_label(rubert_label)
 
                 # Resolve source_id from DB by matching source name
                 source_name = data.get("source", "")
@@ -250,6 +266,7 @@ class ScraperService:
                     published_at=published_at or datetime.utcnow(),
                     source_id=source_id,
                     sentiment_score=sentiment_score,
+                    sentiment_label=sentiment_label,
                 )
                 db.add(new_article)
                 await db.commit()

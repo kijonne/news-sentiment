@@ -240,7 +240,7 @@ async def get_recent_articles(
 async def get_articles(
     db: Annotated[AsyncSession, Depends(get_db)],
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
+    page_size: int = Query(default=20, ge=1, le=200),
     source_id: int | None = Query(default=None),
     sentiment_label: SentimentLabel | None = Query(default=None),
     days: int = Query(default=30, ge=1, le=365),

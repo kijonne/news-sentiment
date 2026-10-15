@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { Mail, Lock, User, AlertCircle, Loader2, ShieldCheck, FileText } from 'lucide-react';
-
+ 
 export default function RegisterPage({ onSwitchToLogin }) {
   const [formData, setFormData] = useState({
     email: '',
@@ -62,12 +62,7 @@ export default function RegisterPage({ onSwitchToLogin }) {
     <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] px-4 dark:bg-slate-950">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-sm">
-            <User className="h-7 w-7" strokeWidth={2.5} />
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            MoodNews
-          </h1>
+          <img src="/MoodNewsLogo.svg" alt="MoodNews" className="w-[400px] h-auto mx-auto" style={{ marginLeft: '12px', marginRight: '16px', marginTop: '8px' }} />
           <p className="mt-1 text-sm text-slate-500">Создайте аккаунт</p>
         </div>
         <div className="card p-8">

@@ -72,12 +72,15 @@ services:
     build:
       context: ./tg_bot
     container_name: news-sentiment-tg_bot
+    env_file:
+      - ./backend/.env
     environment:
-      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
-      - BACKEND_URL=${BACKEND_URL}
+      - BACKEND_URL=http://backend:8000
     depends_on:
       - backend
     volumes:
       - ./tg_bot:/app
-    env_file:
-      - .env
+
+volumes:
+  postgres_data:
+  redis_data:

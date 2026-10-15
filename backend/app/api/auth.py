@@ -12,6 +12,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.models import User, ConsentLog
 from app.schemas import Token, TokenData, UserCreate, UserResponse, UserUpdate, PasswordChange
+from app.services.telegram import send_telegram_alert
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -59,7 +60,7 @@ async def get_current_user(
     except JWTError:
         raise credentials_exception
 
-    result = await db.execute(select(User).where(User.email == token_data.email))
+    result = await db.execute(select(User).where(User.email.ilike(token_data.email)))
     user = result.scalar_one_or_none()
     if user is None:
         raise credentials_exception
@@ -77,7 +78,8 @@ async def get_current_active_user(
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(get_db)]):
     try:
-        result = await db.execute(select(User).where(User.email == user_data.email))
+        email_lower = user_data.email.lower()
+        result = await db.execute(select(User).where(User.email.ilike(email_lower)))
         if result.scalar_one_or_none():
             raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -108,7 +110,7 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
         hashed_password = get_password_hash(user_data.password)
         now = datetime.utcnow()
         user = User(
-            email=user_data.email,
+            email=user_data.email.lower(),
             hashed_password=hashed_password,
             full_name=user_data.full_name,
             privacy_policy_accepted=True,
@@ -152,7 +154,7 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     try:
-        result = await db.execute(select(User).where(User.email == form_data.username))
+        result = await db.execute(select(User).where(User.email.ilike(form_data.username)))
         user = result.scalar_one_or_none()
 
         if not user or not verify_password(form_data.password, user.hashed_password):
@@ -169,6 +171,14 @@ async def login(
         access_token = create_access_token(
             data={"sub": user.email}, expires_delta=access_token_expires
         )
+        
+        # Send Telegram alert for login
+        try:
+            display_name = user.full_name or user.email
+            await send_telegram_alert(f"🔔 <b>Внимание!</b> Зафиксирован вход в аккаунт под пользователем <b>{display_name}</b>.")
+        except Exception as e:
+            logger.error(f"Failed to send Telegram login alert: {e}")
+        
         return {"access_token": access_token, "token_type": "bearer"}
     except HTTPException:
         raise
