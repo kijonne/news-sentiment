@@ -92,13 +92,18 @@ async def fetch_news_archive(
             content = item.get("content", "")
             text = f"{title} {description} {content}"
 
-            sentiment_score = analyze_article_sentiment(text, language)
-            if sentiment_score > 0.1:
-                sentiment_label = SentimentLabel.POSITIVE
-            elif sentiment_score < -0.1:
-                sentiment_label = SentimentLabel.NEGATIVE
+            sentiment_score, sentiment_confidence = analyze_article_sentiment(text, language)
+            if sentiment_score is None:
+                sentiment_score = None
+                sentiment_confidence = None
+                sentiment_label = None
             else:
-                sentiment_label = SentimentLabel.NEUTRAL
+                if sentiment_score > 0.1:
+                    sentiment_label = SentimentLabel.POSITIVE
+                elif sentiment_score < -0.1:
+                    sentiment_label = SentimentLabel.NEGATIVE
+                else:
+                    sentiment_label = SentimentLabel.NEUTRAL
 
             published_at_str = item.get("publishedAt")
             try:
@@ -118,6 +123,7 @@ async def fetch_news_archive(
                 source_id=source_id,
                 sentiment_score=sentiment_score,
                 sentiment_label=sentiment_label,
+                sentiment_confidence=sentiment_confidence,
             )
             new_articles.append(article)
 

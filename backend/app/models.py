@@ -178,22 +178,43 @@ class Article(Base):
     )
 
 
-class SentimentLog(Base):
-    __tablename__ = "sentiment_logs"
+class PostStatus(str, PyEnum):
+    DRAFT = "draft"
+    PENDING = "pending"
+    PUBLISHED = "published"
+    REJECTED = "rejected"
+
+
+class CommunityPost(Base):
+    __tablename__ = "community_posts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), nullable=False, index=True)
-    model_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    raw_score: Mapped[float] = mapped_column(nullable=False)
-    label: Mapped[SentimentLabel] = mapped_column(
-        Enum(SentimentLabel, name="sentiment_label_log", create_constraint=True), nullable=False
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    slug: Mapped[str | None] = mapped_column(String(500), nullable=True, index=True)
+    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    tags: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[PostStatus] = mapped_column(
+        Enum(PostStatus, name="post_status", create_constraint=True),
+        default=PostStatus.PENDING,
+        nullable=False,
+        index=True,
     )
-    confidence: Mapped[float] = mapped_column(nullable=False)
-    processing_time_ms: Mapped[int] = mapped_column(nullable=False)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    views_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    comments_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    is_featured: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
 
+    author: Mapped["User"] = relationship(lazy="selectin")
     __table_args__ = (
-        Index("ix_sentiment_logs_article_created", "article_id", "created_at"),
+        Index("ix_community_posts_status_published", "status", "published_at"),
     )

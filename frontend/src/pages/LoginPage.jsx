@@ -14,7 +14,7 @@ export default function LoginPage({ onSwitchToRegister }) {
     setError('')
     setLoading(true)
     try {
-      await login(email, password)
+      await login(email.trim(), password)
     } catch (err) {
       setError(err?.response?.data?.detail || 'Неверный email или пароль')
     } finally {

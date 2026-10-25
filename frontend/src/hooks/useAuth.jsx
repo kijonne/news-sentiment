@@ -14,18 +14,20 @@ export function AuthProvider({ children }) {
       return
     }
     try {
-      const response = await api.get('/profile')
+      const response = await api.get('/profile', { timeout: 8000 })
       console.log('[auth] fetchUser profile:', response.data)
       setUser(response.data)
     } catch (error) {
       console.log('[auth] fetchUser /profile failed:', error.message)
       try {
-        const response = await api.get('/auth/me')
+        const response = await api.get('/auth/me', { timeout: 8000 })
         console.log('[auth] fetchUser me:', response.data)
         setUser(response.data)
       } catch {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
+        try {
+          localStorage.removeItem('token')
+          localStorage.removeItem('user')
+        } catch {}
         setUser(null)
       }
     } finally {
@@ -34,7 +36,20 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    fetchUser()
+    let cancelled = false
+    const timeout = setTimeout(() => {
+      if (!cancelled) {
+        setLoading(false)
+      }
+    }, 12000)
+    fetchUser().finally(() => {
+      cancelled = true
+      clearTimeout(timeout)
+    })
+    return () => {
+      cancelled = true
+      clearTimeout(timeout)
+    }
   }, [fetchUser])
 
   const login = async (email, password) => {

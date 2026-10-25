@@ -6,6 +6,7 @@ export function getDaysFromPeriod(period, customRange) {
     case 'today': return 1
     case '7d': return 7
     case '30d': return 30
+    case '90d': return 90
     case 'custom': {
       if (customRange?.from && customRange?.to) {
         const diffMs = new Date(customRange.to) - new Date(customRange.from)
@@ -297,6 +298,119 @@ export function useAnalyticsWordCloud(period = '30d', customRange = null) {
   useEffect(() => { fetchWords() }, [fetchWords])
 
   return { data, loading, error, refetch: fetchWords }
+}
+
+/**
+ * Загружает статьи за период для агрегатов, которых нет в готовых endpoint-ах
+ * (часовой heatmap настроения, тональность слов облака).
+ * TODO: вынести агрегацию по часам на сервер, когда бэкенд получит
+ * эндпоинт вроде GET /analytics/hourly-mood?days=N.
+ */
+export function useAnalyticsArticles(days = 7, pageSize = 200, options = {}) {
+  const { sourceId = null, search = null } = options
+  const [data, setData] = useState({ items: [], total: 0, page: 1, page_size: pageSize, total_pages: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchArticles = useCallback(async () => {
+    try {
+      setLoading(true)
+      const params = new URLSearchParams({
+        page: '1',
+        page_size: String(pageSize),
+        days: String(days),
+      })
+      if (sourceId) params.set('source_id', String(sourceId))
+      if (search) params.set('search', search)
+      const response = await api.get(`/analytics/articles?${params}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [days, pageSize, sourceId, search])
+
+  useEffect(() => { fetchArticles() }, [fetchArticles])
+
+  return { data, loading, error, refetch: fetchArticles }
+}
+
+/**
+ * Считает количество публикаций по каждой теме через поиск по заголовку.
+ * TODO: бэкенд отдаёт только {topic, index, trend} — если добавить счётчики
+ * в GET /analytics/top-topics, отдельные запросы можно будет убрать.
+ */
+export function useAnalyticsTopicCounts(topics = [], days = 7, options = {}) {
+  const { sourceId = null } = options
+  const [counts, setCounts] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const topicsKey = (Array.isArray(topics) ? topics : []).join('|')
+
+  const fetchCounts = useCallback(async () => {
+    const names = topicsKey ? topicsKey.split('|') : []
+    if (names.length === 0) {
+      setCounts({})
+      setLoading(false)
+      return
+    }
+    try {
+      setLoading(true)
+      const results = await Promise.all(
+        names.map(async (topic) => {
+          const params = new URLSearchParams({
+            page: '1',
+            page_size: '1',
+            days: String(days),
+            search: topic,
+          })
+          if (sourceId) params.set('source_id', String(sourceId))
+          try {
+            const response = await api.get(`/analytics/articles?${params}`)
+            return [topic, response.data?.total ?? 0]
+          } catch {
+            return [topic, 0]
+          }
+        }),
+      )
+      setCounts(Object.fromEntries(results))
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [topicsKey, days, sourceId])
+
+  useEffect(() => { fetchCounts() }, [fetchCounts])
+
+  return { counts, loading, error, refetch: fetchCounts }
+}
+
+/** Сводка по источникам: сколько всего и сколько активно. */
+export function useSourceSummary() {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchSummary = useCallback(async () => {
+    try {
+      setLoading(true)
+      const response = await api.get('/sources/summary')
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { fetchSummary() }, [fetchSummary])
+
+  return { data, loading, error, refetch: fetchSummary }
 }
 
 export function useScraperStatus() {

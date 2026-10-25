@@ -1,262 +1,396 @@
 import { useMemo, useState } from 'react'
+import { clsx } from 'clsx'
+import { format, formatDistanceToNow } from 'date-fns'
+import { ru } from 'date-fns/locale'
+import { ChevronLeft, ChevronRight, Filter, LayoutList, SlidersHorizontal, Tag } from 'lucide-react'
 import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  Clock3,
-  ExternalLink,
-  Rss,
-} from 'lucide-react'
+  formatNumber,
+  formatSigned,
+  getSentiment,
+  getSentimentLabel,
+  getTopicTag,
+} from '../utils/format'
+
+const SENTIMENT_FILTERS = [
+  { value: '', label: 'Все' },
+  { value: 'positive', label: 'Позитивные' },
+  { value: 'negative', label: 'Негативные' },
+  { value: 'neutral', label: 'Нейтральные' },
+]
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Сначала новые' },
+  { value: 'oldest', label: 'Сначала старые' },
+  { value: 'positive', label: 'Сначала позитивные' },
+  { value: 'negative', label: 'Сначала негативные' },
+]
 
 const getSourceName = (article) => {
-  if (typeof article.source === 'string') return article.source
-  return article.source?.name || 'Неизвестный источник'
+  if (typeof article?.source === 'string') return article.source
+  return article?.source?.name || 'Неизвестный источник'
 }
 
-const getSourceColor = (article) => {
-  if (typeof article.source === 'object') return article.source?.color
-  return article.source_color || '#0ea5e9'
+const getScore = (article) => {
+  const score = Number(article?.sentiment_score ?? article?.sentimentScore)
+  return Number.isFinite(score) ? score : 0
 }
 
-const formatTime = (dateStr) => {
-  if (!dateStr) return '02:00'
-  try {
-    const date = new Date(dateStr)
-    return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  } catch (e) {
-    return '02:00'
-  }
+const getPublishedDate = (article) => {
+  const value = article?.published_at || article?.publishedAt || article?.createdAt
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
 }
 
-const getNewsImage = (title) => {
-  const lowerTitle = (title || '').toLowerCase()
-  const sportWords = ['us open', 'open', 'чемпион', 'спорт', 'теннис', 'матч']
-  const weatherWords = ['заморозки', 'погода', 'синоптик', 'москва', 'осень']
+const getDescription = (article) =>
+  article?.description || article?.summary || article?.content || ''
 
-  if (sportWords.some((w) => lowerTitle.includes(w))) {
-    return 'https://images.unsplash.com/photo-1554060240-aa0669b7100c?auto=format&fit=crop&w=800&q=80'
-  }
-  if (weatherWords.some((w) => lowerTitle.includes(w))) {
-    return 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=800&q=80'
-  }
-  return 'https://images.unsplash.com/photo-1504711434600-c8d5509ba58b?auto=format&fit=crop&w=800&q=80'
+const formatRelativeTime = (date) => {
+  if (!date) return ''
+  const diffMs = Date.now() - date.getTime()
+  if (diffMs < 60 * 1000) return 'только что'
+  return formatDistanceToNow(date, { addSuffix: true, locale: ru })
 }
 
-const getImage = (article) => article.image_url || article.imageUrl
+const formatClock = (date) => (date ? format(date, 'HH:mm') : '')
 
-const getDescription = (article) => {
-  return article.description || article.summary || article.content || ''
+const SENTIMENT_TEXT = {
+  positive: 'text-[var(--positive)]',
+  negative: 'text-[var(--negative)]',
+  neutral: 'text-[var(--chart-neutral)]',
 }
 
-const getPublishedTimestamp = (article) => {
-  const value = article.published_at || article.publishedAt || article.date || article.createdAt
-  if (!value) return 0
-  if (value instanceof Date) return value.getTime()
-  const numericValue = Number(value)
-  if (Number.isFinite(numericValue)) return numericValue
-  const parsedValue = Date.parse(value)
-  return Number.isNaN(parsedValue) ? 0 : parsedValue
+const sortArticles = (items, sort) => {
+  const sorted = [...items]
+  const byPublished = (a, b) =>
+    (getPublishedDate(b)?.getTime() ?? 0) - (getPublishedDate(a)?.getTime() ?? 0)
+
+  if (sort === 'oldest') {
+    return sorted.sort((a, b) => -byPublished(a, b))
+  }
+  if (sort === 'positive') {
+    return sorted.sort((a, b) => getScore(b) - getScore(a))
+  }
+  if (sort === 'negative') {
+    return sorted.sort((a, b) => getScore(a) - getScore(b))
+  }
+  return sorted.sort(byPublished)
 }
 
-const getSentiment = (article) => {
-  const score = Number(article.sentiment_score ?? article.sentimentScore)
-  if (Number.isFinite(score)) {
-    if (score > 0.1) return 'positive'
-    if (score < -0.1) return 'negative'
-  }
-  return 'neutral'
-}
-
-const sortArticles = (articles, sortOrder) => {
-  const sorted = [...articles]
-
-  if (sortOrder === 'oldest') {
-    return sorted.sort((a, b) => getPublishedTimestamp(a) - getPublishedTimestamp(b))
-  }
-
-  if (sortOrder === 'positive') {
-    return sorted.sort((a, b) => {
-      const order = { positive: 0, neutral: 1, negative: 2 }
-      return order[getSentiment(a)] - order[getSentiment(b)]
-    })
-  }
-
-  if (sortOrder === 'negative') {
-    return sorted.sort((a, b) => {
-      const order = { negative: 0, neutral: 1, positive: 2 }
-      return order[getSentiment(a)] - order[getSentiment(b)]
-    })
-  }
-
-  return sorted.sort((a, b) => getPublishedTimestamp(b) - getPublishedTimestamp(a))
-}
-
-const SentimentBadge = ({ sentiment }) => {
-  if (sentiment === 'negative') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
-        <ArrowDown className="h-3.5 w-3.5" strokeWidth={2.5} />
-        ▼ Негативный
-      </span>
-    )
-  }
-
-  if (sentiment === 'neutral') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
-        Нейтральный
-      </span>
-    )
-  }
+const NewsCard = ({ article }) => {
+  const source = getSourceName(article)
+  const score = getScore(article)
+  const sentiment = getSentiment(score)
+  const publishedAt = getPublishedDate(article)
+  const title = article?.title || 'Без названия'
+  const description = getDescription(article)
+  const articleUrl = article?.url
+  const topic = getTopicTag(title)
 
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
-      <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
-      ▲ Позитивный
-    </span>
+    <article className="group relative rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 transition-colors hover:border-[var(--primary-border)] sm:p-5">
+      <div className="flex gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card-active)] text-[11px] font-bold text-[var(--text-secondary)]">
+              {source.charAt(0).toUpperCase()}
+            </span>
+            <span className="text-sm font-semibold text-[var(--text-primary)]">{source}</span>
+            <span className="text-xs text-[var(--text-muted)]">
+              {formatRelativeTime(publishedAt)} · {formatClock(publishedAt)}
+            </span>
+            {topic ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                <Tag className="h-2.5 w-2.5" strokeWidth={2.6} />
+                {topic}
+              </span>
+            ) : null}
+          </div>
+
+          {articleUrl ? (
+            <a
+              href={articleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2.5 block text-[17px] font-semibold leading-snug text-[var(--text-primary)] transition-colors hover:text-[var(--brand-bright)]"
+            >
+              {title}
+            </a>
+          ) : (
+            <h3 className="mt-2.5 text-[17px] font-semibold leading-snug text-[var(--text-primary)]">
+              {title}
+            </h3>
+          )}
+
+          {description ? (
+            <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--text-muted)]">
+              {description}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex w-16 shrink-0 flex-col items-end justify-between">
+          <span className={clsx('text-base font-bold', SENTIMENT_TEXT[sentiment])}>
+            {formatSigned(score, 2)}
+          </span>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+            {getSentimentLabel(sentiment)}
+          </span>
+        </div>
+      </div>
+    </article>
   )
 }
 
-const NewsSkeleton = () => (
-  <section className="space-y-4">
-    <div className="h-9 w-64 animate-pulse rounded-lg bg-slate-200" />
-    {[0, 1, 2].map((item) => (
-      <div key={item} className="h-40 animate-pulse rounded-2xl bg-white" />
+const NewsSkeleton = ({ count = 5 }) => (
+  <div className="space-y-3" aria-hidden="true">
+    {Array.from({ length: count }).map((_, index) => (
+      <div
+        key={index}
+        className="animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5"
+      >
+        <div className="h-3 w-48 rounded bg-[var(--border-subtle)]" />
+        <div className="mt-3 h-5 w-4/5 rounded bg-[var(--border-subtle)]" />
+        <div className="mt-2 h-3 w-full rounded bg-[var(--border-subtle)]" />
+        <div className="mt-2 h-3 w-2/3 rounded bg-[var(--border-subtle)]" />
+      </div>
     ))}
-  </section>
+  </div>
 )
 
-export default function NewsFeed({ articles, onSortChange }) {
-  const [sortOrder, setSortOrder] = useState('newest')
-  const newsItems = Array.isArray(articles) ? articles : []
-  const sortedArticles = useMemo(() => sortArticles(newsItems, sortOrder), [newsItems, sortOrder])
+const Pagination = ({ page, totalPages, onPageChange }) => {
+  if (!totalPages || totalPages <= 1) return null
 
-  const handleSortChange = (event) => {
-    const nextSortOrder = event.target.value
-    setSortOrder(nextSortOrder)
-    onSortChange?.(nextSortOrder)
+  const pages = []
+  const push = (value) => pages.push(value)
+
+  push(1)
+  if (page > 3) push('…')
+  for (let value = Math.max(2, page - 1); value <= Math.min(totalPages - 1, page + 1); value += 1) {
+    push(value)
   }
+  if (page < totalPages - 2) push('…')
+  if (totalPages > 1) push(totalPages)
+
+  return (
+    <nav className="flex flex-wrap items-center justify-center gap-1.5 pt-2" aria-label="Пагинация">
+      <button
+        type="button"
+        onClick={() => onPageChange(page - 1)}
+        disabled={page <= 1}
+        aria-label="Предыдущая страница"
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <ChevronLeft className="h-4 w-4" strokeWidth={2.4} />
+      </button>
+
+      {pages.map((value, index) =>
+        value === '…' ? (
+          <span key={`gap-${index}`} className="px-1.5 text-sm text-[var(--text-muted)]">
+            …
+          </span>
+        ) : (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onPageChange(value)}
+            aria-current={value === page ? 'page' : undefined}
+            className={clsx(
+              'h-9 min-w-9 rounded-lg border px-2.5 text-sm font-semibold transition-colors',
+              value === page
+                ? 'border-transparent bg-[var(--brand)] text-white'
+                : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--primary-border)] hover:text-[var(--text-primary)]',
+            )}
+          >
+            {value}
+          </button>
+        ),
+      )}
+
+      <button
+        type="button"
+        onClick={() => onPageChange(page + 1)}
+        disabled={page >= totalPages}
+        aria-label="Следующая страница"
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <ChevronRight className="h-4 w-4" strokeWidth={2.4} />
+      </button>
+    </nav>
+  )
+}
+
+export default function NewsFeed({
+  articles,
+  total,
+  page,
+  pageSize,
+  totalPages,
+  loading,
+  sources,
+  filters = {},
+  onFiltersChange = () => {},
+  sort = 'newest',
+  onSortChange = () => {},
+  onPageChange = () => {},
+}) {
+  const [openPanel, setOpenPanel] = useState(null)
+  const items = useMemo(
+    () => sortArticles(Array.isArray(articles) ? articles : [], sort),
+    [articles, sort],
+  )
+
+  const hasFilters = Boolean(filters?.sentiment || filters?.sourceId)
+  const rangeStart = total > 0 ? (page - 1) * pageSize + 1 : 0
+  const rangeEnd = Math.min(page * pageSize, total)
+
+  const sourceOptions = useMemo(
+    () => (Array.isArray(sources) ? sources : []).filter((source) => source?.id || source?.source_id),
+    [sources],
+  )
+
+  const togglePanel = (panel) => setOpenPanel((current) => (current === panel ? null : panel))
+
+  const chipClass = (active) =>
+    clsx(
+      'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
+      active
+        ? 'border-transparent bg-[var(--brand)] text-white'
+        : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--primary-border)] hover:text-[var(--text-primary)]',
+    )
 
   return (
     <section className="space-y-4" aria-labelledby="news-feed-title">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2 id="news-feed-title" className="text-xl font-bold text-slate-900">
-            Лента новостей ({newsItems.length})
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Последние публикации из выбранных источников
-          </p>
-        </div>
-
-        <div className="relative w-full sm:w-44">
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <label htmlFor="news-sort" className="sr-only">
-            Сортировка новостей
-          </label>
-          <select
-            id="news-sort"
-            value={sortOrder}
-            onChange={handleSortChange}
-            className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3.5 pr-9 text-sm font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-primary-300 focus:ring-4 focus:ring-primary-100"
-          >
-            <option value="newest">Сначала новые</option>
-            <option value="oldest">Сначала старые</option>
-            <option value="positive">Сначала позитивные</option>
-            <option value="negative">Сначала негативные</option>
-          </select>
-        </div>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <h2 id="news-feed-title" className="text-base font-bold text-[var(--text-primary)]">
+          Новостная лента
+        </h2>
+        <p className="text-xs text-[var(--text-muted)]">
+          {rangeStart}-{rangeEnd} из {formatNumber(total)} публикаций
+        </p>
       </div>
 
-      <div className="space-y-3">
-        {sortedArticles.map((article, index) => {
-          const source = getSourceName(article)
-          const sentiment = getSentiment(article)
-          const image = getImage(article)
-          const title = article.title || 'Без названия'
-          const description = getDescription(article)
-          const articleUrl = article.url || article.article_url
-          const isNew = index === 0 && articles.length > 1
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            onFiltersChange({ sentiment: '', sourceId: '' })
+            setOpenPanel(null)
+          }}
+          className={chipClass(!hasFilters)}
+        >
+          <LayoutList className="h-3.5 w-3.5" strokeWidth={2.3} />
+          Все новости
+        </button>
 
-          return (
-            <article
-              key={article.id ?? articleUrl ?? index}
-              className={`flex flex-col rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md ${
-                isNew ? 'animate-fade-in-down' : ''
-              }`}
+        <button
+          type="button"
+          onClick={() => togglePanel('sentiment')}
+          aria-expanded={openPanel === 'sentiment'}
+          className={chipClass(Boolean(filters?.sentiment))}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.3} />
+          Тональность
+        </button>
+
+        <button
+          type="button"
+          onClick={() => togglePanel('source')}
+          aria-expanded={openPanel === 'source'}
+          className={chipClass(Boolean(filters?.sourceId))}
+        >
+          <Filter className="h-3.5 w-3.5" strokeWidth={2.3} />
+          Источник
+        </button>
+
+        <button
+          type="button"
+          onClick={() => togglePanel('sort')}
+          aria-expanded={openPanel === 'sort'}
+          className={chipClass(sort !== 'newest')}
+        >
+          <Tag className="h-3.5 w-3.5" strokeWidth={2.3} />
+          Фильтры
+        </button>
+      </div>
+
+      {openPanel === 'sentiment' && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+          {SENTIMENT_FILTERS.map((option) => (
+            <button
+              key={option.value || 'all'}
+              type="button"
+              onClick={() => onFiltersChange({ ...(filters || {}), sentiment: option.value })}
+              className={chipClass(filters?.sentiment === option.value)}
             >
-              <div className="flex justify-between items-start gap-4">
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <div
-                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-600 mr-2"
-                    aria-hidden="true"
-                  >
-                    {source.charAt(0).toUpperCase()}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="truncate text-sm font-semibold text-slate-800">
-                        {source}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-slate-400">
-                        <Clock3 className="h-3.5 w-3.5" strokeWidth={2.2} />
-                        {formatTime(article.published_at)}
-                      </span>
-                    </div>
-
-                    {articleUrl ? (
-                      <a
-                        href={articleUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group/title mt-2 block text-lg font-semibold leading-snug text-gray-900 transition-colors hover:text-primary-600 line-clamp-2"
-                      >
-                        {title}
-                        <ExternalLink className="mb-0.5 ml-1.5 inline h-3.5 w-3.5 text-slate-300 transition-colors group-hover/title:text-primary-400" />
-                      </a>
-                    ) : (
-                      <h3 className="mt-2 text-lg font-semibold leading-snug text-gray-900 line-clamp-2">
-                        {title}
-                      </h3>
-                    )}
-
-                    {description && (
-                      <p className="mt-2 text-sm leading-6 text-slate-500 line-clamp-2">
-                        {description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="w-[140px] min-w-[140px] h-[90px] rounded-xl overflow-hidden">
-                  <img
-                    src={getNewsImage(article.title)}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-3 flex justify-end">
-                <SentimentBadge sentiment={sentiment} />
-              </div>
-            </article>
-          )
-        })}
-      </div>
-
-      {sortedArticles.length === 0 && (
-        <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white text-center" style={{ display: 'none' }}>
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
-            <Rss className="h-5 w-5" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-slate-600">Новости не найдены</p>
-          <p className="mt-1 text-xs text-slate-400">Попробуйте изменить параметры ленты</p>
+              {option.label}
+            </button>
+          ))}
         </div>
       )}
+
+      {openPanel === 'source' && (
+        <div className="flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+          {sourceOptions.length === 0 ? (
+            <span className="text-xs text-[var(--text-muted)]">Источники не найдены</span>
+          ) : (
+            sourceOptions.map((source) => {
+              const id = source.id ?? source.source_id
+              const name = source.name ?? source.source_name
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onFiltersChange({ ...(filters || {}), sourceId: String(id) })}
+                  className={chipClass(filters?.sourceId === String(id))}
+                >
+                  {name}
+                </button>
+              )
+            })
+          )}
+        </div>
+      )}
+
+      {openPanel === 'sort' && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+          {SORT_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                onSortChange(option.value)
+                setOpenPanel(null)
+              }}
+              className={chipClass(sort === option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loading ? (
+        <NewsSkeleton />
+      ) : items.length === 0 ? (
+        <div className="flex min-h-[240px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-card)] px-6 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-muted)]">
+            <LayoutList className="h-5 w-5" />
+          </span>
+          <p className="mt-3 text-sm font-semibold text-[var(--text-primary)]">Новости не найдены</p>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            Измените фильтры тональности, источника или периода
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((article) => (
+            <NewsCard key={article?.id ?? article?.url ?? article?.title} article={article} />
+          ))}
+        </div>
+      )}
+
+      <Pagination page={page} totalPages={totalPages} onPageChange={onPageChange} />
     </section>
   )
 }

@@ -1,126 +1,162 @@
 import { useMemo } from 'react'
-import { ArrowUp, ArrowDown, Smile } from 'lucide-react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts'
-import { getDaysFromPeriod } from '../hooks/useAnalytics'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { formatNumber } from '../utils/format'
 
-export default function SentimentTrendCard({ data, loading, period, customRange }) {
-  const days = getDaysFromPeriod(period, customRange)
+const SERIES = [
+  { key: 'positive', name: 'Позитив', color: 'var(--mood-positive)' },
+  { key: 'negative', name: 'Негатив', color: 'var(--mood-negative)' },
+  { key: 'neutral', name: 'Нейтрально', color: 'var(--mood-neutral)' },
+]
 
+const formatDay = (value) => new Date(value).toLocaleDateString('ru-RU', { day: 'numeric' })
+const formatDayMonth = (value) =>
+  new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+  const date = payload[0]?.payload?.date
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-2xl">
+      <p className="mb-2 text-xs font-semibold text-[var(--text-primary)]">
+        {date ? new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : label}
+      </p>
+      <div className="space-y-1">
+        {payload.map((item) => (
+          <div key={item.dataKey} className="flex items-center justify-between gap-6 text-xs">
+            <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+              {item.name}
+            </span>
+            <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+              {Number(item.value).toFixed(1)}%
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--text-muted)]">
+        Всего публикаций: {formatNumber(payload[0]?.payload?.total ?? 0)}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Карточка «Динамика тональности» — доля публикаций по тонам за период.
+ */
+export default function SentimentTrendCard({ data, loading }) {
   const chartData = useMemo(() => {
-    return (Array.isArray(data) ? data : []).map((d) => ({
-      date: d.date,
-      positive: d.positive ?? 0,
-      negative: d.negative ?? 0,
-    }))
+    const rows = Array.isArray(data) ? data : []
+    return rows.map((row) => {
+      const positive = Number(row.positive) || 0
+      const negative = Number(row.negative) || 0
+      const neutral = Number(row.neutral) || 0
+      const total = positive + negative + neutral
+      const share = (value) => (total > 0 ? (value / total) * 100 : 0)
+      return {
+        date: row.date,
+        label: row.date,
+        positive: share(positive),
+        negative: share(negative),
+        neutral: share(neutral),
+        total,
+      }
+    })
   }, [data])
 
-  const formatDate = (dateStr) => {
-    const d = new Date(dateStr)
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
-  }
-
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (!active || !payload?.length) return null
-    return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-lg">
-        <p className="text-xs font-medium text-[var(--text-muted)] mb-1.5">{label}</p>
-        <div className="space-y-1">
-          {payload.map((item) => (
-            <div key={item.dataKey} className="flex items-center justify-between gap-4 text-xs">
-              <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-                {item.name}
-              </span>
-              <span className="font-bold text-[var(--text-primary)]">{item.value}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+  const { ticks, domainMax, useShortLabels } = useMemo(() => {
+    const max = Math.max(
+      60,
+      ...chartData.map((row) => Math.max(row.positive, row.negative, row.neutral)),
     )
-  }
+    const step = 20
+    const domain = Math.ceil(max / step) * step
+    const values = []
+    for (let tick = 0; tick <= domain; tick += step) values.push(tick)
+    return {
+      ticks: values,
+      domainMax: domain,
+      useShortLabels: chartData.length <= 10,
+    }
+  }, [chartData])
 
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Smile className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">Динамика индекса настроения</h2>
-          </div>
-          <p className="text-sm text-[var(--text-muted)]">
-            Позитивный и негативный тренд за период
-          </p>
-        </div>
+    <section className="flex flex-col rounded-[10px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
+      <div className="flex items-start justify-between gap-4">
+        <h2 className="text-[17px] font-bold leading-tight text-[var(--text-primary)]">
+          Динамика тональности
+        </h2>
+        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+          Доля публикаций, %
+        </span>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-4">
-        <div className="h-72 w-full lg:col-span-3">
-          {loading ? (
-            <div className="flex h-full items-center justify-center">
-              <div className="flex flex-col items-center gap-3">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                <p className="text-xs text-[var(--text-muted)]">Загрузка данных...</p>
-              </div>
-            </div>
-          ) : chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="positiveGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22C55E" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#22C55E" stopOpacity={0} />
+      <div className="mt-4 h-[230px] w-full">
+        {loading ? (
+          <div className="flex h-full items-center justify-center">
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--brand-bright)] border-t-transparent" />
+          </div>
+        ) : chartData.length > 0 ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
+              <defs>
+                {SERIES.map((series) => (
+                  <linearGradient key={series.key} id={`trend-${series.key}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={series.color} stopOpacity={0.28} />
+                    <stop offset="100%" stopColor={series.color} stopOpacity={0.02} />
                   </linearGradient>
-                  <linearGradient id="negativeGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#EF4444" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tickFormatter={formatDate}
-                  tickLine={false}
-                  axisLine={false}
-                  stroke="var(--text-muted)"
-                  fontSize={12}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  stroke="var(--text-muted)"
-                  fontSize={12}
-                  width={38}
-                />
-                <Tooltip content={<CustomTooltip />} />
+                ))}
+              </defs>
+              <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="label"
+                tickFormatter={useShortLabels ? formatDay : formatDayMonth}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={12}
+                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              />
+              <YAxis
+                domain={[0, domainMax]}
+                ticks={ticks}
+                tickFormatter={(value) => `${value}%`}
+                tickLine={false}
+                axisLine={false}
+                width={42}
+                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+              />
+              <Tooltip
+                content={<ChartTooltip />}
+                cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+              />
+              {SERIES.map((series) => (
                 <Area
+                  key={series.key}
                   type="monotone"
-                  dataKey="positive"
-                  name="Позитивный"
-                  stroke="#22C55E"
-                  strokeWidth={2.5}
-                  fill="url(#positiveGradient)"
+                  dataKey={series.key}
+                  name={series.name}
+                  stroke={series.color}
+                  strokeWidth={2}
+                  fill={`url(#trend-${series.key})`}
                   dot={false}
-                  activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#22C55E' }}
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--bg-card)', fill: series.color }}
                 />
-                <Area
-                  type="monotone"
-                  dataKey="negative"
-                  name="Негативный"
-                  stroke="#EF4444"
-                  strokeWidth={2.5}
-                  fill="url(#negativeGradient)"
-                  dot={false}
-                  activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: '#EF4444' }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">
-              Нет данных
-            </div>
-          )}
-        </div>
+              ))}
+            </AreaChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">
+            Нет данных за выбранный период
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   )
 }

@@ -143,9 +143,17 @@ class ScraperService:
                     continue
 
                 text = f"{data['title']} {data.get('summary', '')} {data.get('content', '')}"
-                sentiment_score = analyze_article_sentiment(text, source.language)
-                rubert_label = classify_title_rubert(data["title"])
+                sentiment_score, sentiment_confidence = analyze_article_sentiment(
+                    text, source.language
+                )
+                rubert_label, _ = classify_title_rubert(data["title"])
                 sentiment_label = _resolve_sentiment_label(rubert_label)
+
+                # Skip sentiment fields if model returned None (unsupported language or inference failure)
+                if sentiment_score is None:
+                    sentiment_score = None
+                if sentiment_confidence is None:
+                    sentiment_confidence = None
 
                 new_article = Article(
                     title=data["title"],
@@ -157,6 +165,7 @@ class ScraperService:
                     source_id=source.id,
                     sentiment_score=sentiment_score,
                     sentiment_label=sentiment_label,
+                    sentiment_confidence=sentiment_confidence,
                 )
                 db.add(new_article)
                 await db.commit()
@@ -225,21 +234,23 @@ class ScraperService:
 
             try:
                 text = f"{data.get('title', '')} {data.get('text', '')}"
-                sentiment_score = analyze_article_sentiment(
-                    text, "ru"
+                sentiment_score, sentiment_confidence = analyze_article_sentiment(
+                    text, source.language
                 )
-                rubert_label = classify_title_rubert(data.get("title", ""))
+                rubert_label, _ = classify_title_rubert(data.get("title", ""))
                 sentiment_label = _resolve_sentiment_label(rubert_label)
 
                 # Resolve source_id from DB by matching source name
                 source_name = data.get("source", "")
                 source_id = None
+                source_language = "ru"
                 if source_name:
                     result = await db.execute(
                         select(NewsSource).where(NewsSource.name == source_name)
                     )
                     source = result.scalar_one_or_none()
                     source_id = source.id if source else None
+                    source_language = source.language if source else "ru"
 
                 if source_id is None:
                     logger.warning(
@@ -267,6 +278,7 @@ class ScraperService:
                     source_id=source_id,
                     sentiment_score=sentiment_score,
                     sentiment_label=sentiment_label,
+                    sentiment_confidence=sentiment_confidence,
                 )
                 db.add(new_article)
                 await db.commit()
@@ -370,6 +382,8 @@ async def seed_initial_sources(db: AsyncSession) -> int:
     """
     result = await db.execute(select(NewsSource))
     existing_sources = result.scalars().all()
+    existing_names = {s.name for s in existing_sources}
+    existing_urls = {s.url for s in existing_sources}
 
     initial_sources = [
         {
@@ -420,26 +434,120 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "country": "GB",
             "is_active": True,
         },
+        {
+            "name": "RBC All",
+            "url": "https://rbc.ru/news",
+            "rss_url": "http://static.feed.rbc.ru/rbc/logical/footer/news.rss",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "Kommersant Main",
+            "url": "https://www.kommersant.ru",
+            "rss_url": "https://www.kommersant.ru/RSS/main.xml",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "TASS Main",
+            "url": "https://tass.ru",
+            "rss_url": "https://tass.ru/rss/v2.xml",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "Vedomosti",
+            "url": "https://www.vedomosti.ru",
+            "rss_url": "https://www.vedomosti.ru/rss/news",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "Interfax",
+            "url": "https://www.interfax.ru",
+            "rss_url": "https://www.interfax.ru/rss.asp",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "Habr Main",
+            "url": "https://habr.com/ru",
+            "rss_url": "https://habr.com/ru/rss/hubs/all/",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "CNews",
+            "url": "https://www.cnews.ru",
+            "rss_url": "https://www.cnews.ru/inc/rss/news.xml",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "3DNews Hardware",
+            "url": "https://3dnews.ru",
+            "rss_url": "https://3dnews.ru/news/rss/",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "RBC Trends",
+            "url": "https://trends.rbc.ru",
+            "rss_url": "https://trends.rbc.ru/rss",
+            "language": "ru",
+            "country": "RU",
+            "is_active": True,
+        },
+        {
+            "name": "TechCrunch",
+            "url": "https://techcrunch.com",
+            "rss_url": "https://techcrunch.com/feed/",
+            "language": "en",
+            "country": "US",
+            "is_active": True,
+        },
+        {
+            "name": "Hacker News",
+            "url": "https://news.ycombinator.com",
+            "rss_url": "https://news.ycombinator.com/rss",
+            "language": "en",
+            "country": "US",
+            "is_active": True,
+        },
     ]
 
-    if existing_sources:
-        existing_names = {s.name for s in existing_sources}
-        missing = [s for s in initial_sources if s["name"] not in existing_names]
-        if not missing:
-            logger.info("All initial sources already present, skipping seed")
-            return 0
-        initial_sources = missing
-        logger.info(f"Adding {len(missing)} missing sources")
+    missing = []
+    for s in initial_sources:
+        if s["name"] in existing_names:
+            continue
+        if s["url"] in existing_urls:
+            continue
+        missing.append(s)
+
+    if not missing:
+        logger.info("All initial sources already present, skipping seed")
+        return 0
 
     added_count = 0
-
-    added_count = 0
-    for source_data in initial_sources:
+    for source_data in missing:
         source = NewsSource(**source_data)
         db.add(source)
         logger.info(f"Added initial source: {source.name} ({source.rss_url})")
         added_count += 1
 
-    await db.commit()
-    logger.info(f"Successfully seeded {added_count} initial news sources")
-    return added_count
+    try:
+        await db.commit()
+        logger.info(f"Successfully seeded {added_count} initial news sources")
+        return added_count
+    except Exception as e:
+        await db.rollback()
+        logger.error(f"Error seeding sources: {e}")
+        return 0

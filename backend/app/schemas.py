@@ -1,7 +1,67 @@
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from app.models import SentimentLabel
+from app.models import SentimentLabel, PostStatus
+
+
+class CommunityPostBase(BaseModel):
+    title: str = Field(min_length=1, max_length=500)
+    excerpt: Optional[str] = Field(default=None, max_length=500)
+    content: str = Field(min_length=1)
+    image_url: Optional[str] = Field(default=None, max_length=1000)
+    tags: Optional[str] = Field(default=None, max_length=500)
+
+
+class CommunityPostCreate(CommunityPostBase):
+    status: Optional[PostStatus] = PostStatus.PENDING
+
+
+class CommunityPostUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=500)
+    excerpt: Optional[str] = Field(default=None, max_length=500)
+    content: Optional[str] = None
+    image_url: Optional[str] = Field(default=None, max_length=1000)
+    tags: Optional[str] = Field(default=None, max_length=500)
+    status: Optional[PostStatus] = None
+
+
+class CommunityPostAuthor(BaseModel):
+    id: int
+    name: Optional[str] = None
+    avatarUrl: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CommunityPostResponse(BaseModel):
+    id: int
+    title: str
+    slug: Optional[str] = None
+    excerpt: Optional[str] = None
+    content: str
+    image_url: Optional[str] = None
+    tags: Optional[str] = None
+    status: PostStatus
+    author_id: int
+    published_at: Optional[datetime] = None
+    views_count: int = 0
+    likes_count: int = 0
+    comments_count: int = 0
+    is_featured: bool = False
+    created_at: datetime
+    updated_at: datetime
+    author: Optional[CommunityPostAuthor] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CommunityPostListResponse(BaseModel):
+    items: list[CommunityPostResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
 
 
 class Token(BaseModel):

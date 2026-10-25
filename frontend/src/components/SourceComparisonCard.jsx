@@ -1,94 +1,122 @@
-import { useMemo } from 'react'
-import { Newspaper } from 'lucide-react'
+import { clsx } from 'clsx'
+import { ChevronRight } from 'lucide-react'
+import { formatNumber, formatSigned } from '../utils/format'
 
-export default function SourceComparisonCard({ sources, loading }) {
-  if (loading) {
-    return (
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6">
-        <div className="h-5 w-48 bg-[var(--border-subtle)] rounded mb-4 animate-pulse" />
-        <div className="space-y-3">
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="flex items-center gap-3 animate-pulse">
-              <div className="h-4 w-24 bg-[var(--border-subtle)] rounded" />
-              <div className="flex-1 h-4 bg-[var(--border-subtle)] rounded" />
+const BAR_COLORS = {
+  positive: 'var(--mood-positive)',
+  negative: 'var(--mood-negative)',
+  neutral: 'var(--mood-neutral)',
+}
+
+const getInitials = (name = '') =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || '—'
+
+/**
+ * Карточка «Сравнение источников» — доля тональности и средний ат-балл
+ * по каждому источнику за период.
+ */
+export default function SourceComparisonCard({ sources, loading, limit = 5, onOpenAll }) {
+  const rows = (Array.isArray(sources) ? sources : []).slice(0, limit)
+
+  return (
+    <section className="flex flex-col rounded-[10px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-[17px] font-bold leading-tight text-[var(--text-primary)]">
+          Сравнение источников
+        </h2>
+        <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+          Средний ат-балл × 100
+        </span>
+      </div>
+
+      {loading ? (
+        <div className="mt-5 space-y-4">
+          {[0, 1, 2, 3, 4].map((index) => (
+            <div key={index} className="flex animate-pulse items-center gap-3">
+              <div className="h-7 w-7 rounded-lg bg-[var(--border-subtle)]" />
+              <div className="h-3 w-32 rounded bg-[var(--border-subtle)]" />
+              <div className="h-1.5 flex-1 rounded-full bg-[var(--border-subtle)]" />
             </div>
           ))}
         </div>
-      </div>
-    )
-  }
-
-  const displaySources = (Array.isArray(sources) ? sources : []).slice(0, 7)
-  const maxTotal = Math.max(1, ...(Array.isArray(sources) ? sources : []).map((s) => s.positive + s.neutral + s.negative))
-
-  return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Newspaper className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-bold text-[var(--text-primary)]">Сравнение источников по тональности</h3>
-        </div>
-        <button type="button" className="text-xs font-medium text-primary hover:text-primary-hover transition-colors">
-          Все источники →
-        </button>
-      </div>
-
-      {displaySources.length === 0 ? (
-        <div className="flex items-center justify-center h-40 text-sm text-[var(--text-muted)]">
-          Недостаточно данных
+      ) : rows.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center py-10 text-sm text-[var(--text-muted)]">
+          Недостаточно данных за выбранный период
         </div>
       ) : (
-        <div className="space-y-3">
-          {displaySources.map((source) => {
-            const total = source.positive + source.neutral + source.negative
-            const posPct = total > 0 ? (source.positive / total) * 100 : 0
-            const neuPct = total > 0 ? (source.neutral / total) * 100 : 0
-            const negPct = total > 0 ? (source.negative / total) * 100 : 0
+        <ul className="mt-5 space-y-4">
+          {rows.map((source) => {
+            const positive = Number(source.positive_count) || 0
+            const negative = Number(source.negative_count) || 0
+            const neutral = Number(source.neutral_count) || 0
+            const total = positive + negative + neutral
+            const share = (value) => (total > 0 ? (value / total) * 100 : 0)
+            const index = (Number(source.avg_score) || 0) * 100
 
             return (
-              <div key={source.sourceName} className="flex items-center gap-3">
-                <div className="w-28 min-w-[100px] text-xs font-medium text-[var(--text-secondary)] truncate" title={source.sourceName}>
-                  {source.sourceName}
+              <li key={source.source_id ?? source.source_name} className="flex items-center gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--mood-surface-2)] text-[10px] font-bold text-[var(--text-secondary)]">
+                  {getInitials(source.source_name)}
+                </span>
+
+                <div className="w-[150px] shrink-0 min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-[var(--text-primary)]">
+                    {source.source_name}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    {formatNumber(total)} публикаций
+                  </p>
                 </div>
-                <div className="flex-1 h-5 overflow-hidden rounded-lg flex">
+
+                <div className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
                   <div
-                    className="h-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${posPct}%` }}
-                    title={`Позитив: ${posPct.toFixed(1)}%`}
+                    className="h-full transition-all duration-500"
+                    style={{ width: `${share(positive)}%`, backgroundColor: BAR_COLORS.positive }}
+                    title={`Позитив: ${share(positive).toFixed(1)}%`}
                   />
                   <div
-                    className="h-full bg-slate-400 transition-all duration-500"
-                    style={{ width: `${neuPct}%` }}
-                    title={`Нейтральный: ${neuPct.toFixed(1)}%`}
+                    className="h-full transition-all duration-500"
+                    style={{ width: `${share(negative)}%`, backgroundColor: BAR_COLORS.negative }}
+                    title={`Негатив: ${share(negative).toFixed(1)}%`}
                   />
                   <div
-                    className="h-full bg-red-500 transition-all duration-500"
-                    style={{ width: `${negPct}%` }}
-                    title={`Негативный: ${negPct.toFixed(1)}%`}
+                    className="h-full transition-all duration-500"
+                    style={{ width: `${share(neutral)}%`, backgroundColor: BAR_COLORS.neutral }}
+                    title={`Нейтрально: ${share(neutral).toFixed(1)}%`}
                   />
                 </div>
-                <div className="w-12 text-right text-xs text-[var(--text-muted)] tabular-nums">
-                  {total}
-                </div>
-              </div>
+
+                <span
+                  className={clsx(
+                    'w-[52px] shrink-0 text-right text-[13px] font-semibold tabular-nums',
+                    index > 0
+                      ? 'text-[var(--mood-positive)]'
+                      : index < 0
+                        ? 'text-[var(--mood-negative)]'
+                        : 'text-[var(--text-muted)]',
+                  )}
+                >
+                  {formatSigned(index)}
+                </span>
+              </li>
             )
           })}
-          <div className="flex items-center justify-center gap-6 pt-3 border-t border-[var(--border-subtle)]">
-            <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-              <span className="h-2 w-2 rounded-sm bg-emerald-500" />
-              Позитивный
-            </span>
-            <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-              <span className="h-2 w-2 rounded-sm bg-slate-400" />
-              Нейтральный
-            </span>
-            <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-              <span className="h-2 w-2 rounded-sm bg-red-500" />
-              Негативный
-            </span>
-          </div>
-        </div>
+        </ul>
       )}
-    </div>
+
+      <button
+        type="button"
+        onClick={onOpenAll}
+        className="mt-5 inline-flex w-fit items-center gap-1 text-[12px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+      >
+        Открыть все источники
+        <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+      </button>
+    </section>
   )
 }

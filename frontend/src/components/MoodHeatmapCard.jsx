@@ -1,148 +1,142 @@
-import { useMemo, useState } from 'react'
-import { useTheme } from '../hooks/useTheme'
+import { useMemo } from 'react'
+import { clsx } from 'clsx'
 
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
+const HOURS = [0, 4, 8, 12, 16, 20]
 
-function getSentimentColor(score, isDark) {
-  if (score > 0.3) return isDark ? '#166534' : '#15803d'
-  if (score > 0) return isDark ? '#22C55E' : '#22c55e'
-  if (score === 0) return isDark ? '#334155' : '#cbd5e1'
-  if (score > -0.3) return isDark ? '#EF4444' : '#ef4444'
-  return isDark ? '#991B1B' : '#b91c1c'
+const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
+
+const formatHour = (hour) => `${String(hour).padStart(2, '0')}:00`
+
+const formatDayLabel = (date) => {
+  const parsed = new Date(date)
+  if (Number.isNaN(parsed.getTime())) return { weekday: '', day: '' }
+  return {
+    weekday: WEEKDAYS[parsed.getDay()],
+    day: parsed.getDate(),
+  }
 }
 
-export default function MoodHeatmapCard({ data, loading }) {
-  const { isDark } = useTheme()
+const getCellTheme = (value) => {
+  if (value === null || value === undefined) {
+    return { background: 'transparent', color: 'var(--text-muted)' }
+  }
+  if (value < 0) {
+    return { background: 'var(--mood-heat-negative)', color: '#D86E7C' }
+  }
+  if (value < 10) {
+    return { background: 'var(--mood-heat-1)', color: '#3BB77F' }
+  }
+  if (value < 20) {
+    return { background: 'var(--mood-heat-2)', color: '#42CC8E' }
+  }
+  return { background: 'var(--mood-heat-3)', color: '#5FE0A8' }
+}
 
-  const { grouped } = useMemo(() => {
-    const items = Array.isArray(data) ? data : []
-    const grouped = {}
-    items.forEach((item) => {
-      const d = new Date(item.date)
-      if (isNaN(d.getTime())) return
-      const monthKey = `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
-      if (!grouped[monthKey]) grouped[monthKey] = []
-      grouped[monthKey].push(item)
+/**
+ * Карточка «Когда менялось настроение» — тепловая карта индекса тональности
+ * по часам и дням недели.
+ */
+export default function MoodHeatmapCard({ days, cells, loading }) {
+  const dayColumns = useMemo(() => (Array.isArray(days) ? days : []).slice(-7), [days])
+
+  const valueFor = useMemo(() => {
+    const map = new Map()
+    if (!Array.isArray(cells)) return map
+    cells.forEach((cell) => {
+      map.set(`${cell.date}|${cell.hour}`, cell.value)
     })
-    return { grouped }
-  }, [data])
+    return map
+  }, [cells])
 
-  if (loading) {
-    return (
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6">
-        <div className="h-5 w-44 bg-[var(--border-subtle)] rounded mb-4 animate-pulse" />
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex gap-1">
-              <div className="h-4 w-20 bg-[var(--border-subtle)] rounded" />
-              {[0, 1, 2, 3, 4].map((j) => (
-                <div key={j} className="h-5 w-5 bg-[var(--border-subtle)] rounded" />
+  const hasValues = valueFor.size > 0
+
+  return (
+    <section className="flex flex-col rounded-[10px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-[17px] font-bold leading-tight text-[var(--text-primary)]">
+          Когда менялось настроение
+        </h2>
+        <span className="shrink-0 rounded-full border border-[var(--border)] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+          Московское время
+        </span>
+      </div>
+
+      {loading ? (
+        <div className="mt-5 space-y-1.5">
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <div key={row} className="flex animate-pulse gap-1.5">
+              <div className="h-[26px] w-10 rounded bg-[var(--border-subtle)]" />
+              {dayColumns.map((day) => (
+                <div key={day} className="h-[26px] flex-1 rounded bg-[var(--border-subtle)]" />
               ))}
             </div>
           ))}
         </div>
-      </div>
-    )
-  }
-
-  const months = Object.entries(grouped).reverse()
-  const maxDays = Math.max(31, ...months.map(([_, items]) => {
-    if (!items.length) return 31
-    return Math.max(...items.map((i) => {
-      const d = new Date(i.date)
-      return isNaN(d.getTime()) ? 0 : d.getDate()
-    }))
-  }))
-
-  if (months.length === 0) {
-    return (
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6">
-        <h3 className="text-lg font-bold text-[var(--text-primary)] mb-4">Карта настроения по дням</h3>
-        <div className="flex items-center justify-center h-40 text-sm text-[var(--text-muted)]">
-          Недостаточно данных
+      ) : dayColumns.length === 0 || !hasValues ? (
+        <div className="flex flex-1 items-center justify-center py-10 text-sm text-[var(--text-muted)]">
+          Недостаточно данных за выбранный период
         </div>
-      </div>
-    )
-  }
-
-  const [hovered, setHovered] = useState(null)
-
-  return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 sm:p-6">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-bold text-[var(--text-primary)]">Карта настроения по дням</h3>
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: getSentimentColor(0.5, isDark) }} />
-            Позитивный
-          </span>
-          <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: getSentimentColor(0, isDark) }} />
-            Нейтральный
-          </span>
-          <span className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: getSentimentColor(-0.5, isDark) }} />
-            Негативный
-          </span>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto">
-        <div className="min-w-[600px]">
-          {months.map(([monthLabel, items]) => {
-            const itemMap = {}
-            items.forEach((item) => {
-              const d = new Date(item.date)
-              if (!isNaN(d.getTime())) {
-                itemMap[String(d.getDate())] = item
-              }
-            })
-
-            return (
-              <div key={monthLabel} className="flex items-center gap-1 mb-1.5">
-                <div className="w-24 min-w-[96px] text-xs font-medium text-[var(--text-muted)] truncate">
-                  {monthLabel}
-                </div>
-                <div className="flex gap-1">
-                  {Array.from({ length: Math.min(maxDays, 31) }, (_, i) => {
-                    const day = String(i + 1)
-                    const item = itemMap[day]
-                    const color = item ? getSentimentColor(item.avgScore, isDark) : 'transparent'
-                    return (
-                      <div
-                        key={day}
-                        className="h-5 w-5 rounded-sm cursor-pointer transition-opacity hover:opacity-80 border border-[var(--border-subtle)]"
-                        style={{ backgroundColor: color }}
-                        onMouseEnter={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect()
-                          setHovered({ x: rect.left, y: rect.top, item: item || undefined })
-                        }}
-                        onMouseLeave={() => setHovered(null)}
-                        aria-label={item ? `${day} ${monthLabel}: ${item.count} новостей, индекс ${item.avgScore}` : `${day} ${monthLabel}: нет данных`}
-                      />
-                    )
-                  })}
-                </div>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <div className="min-w-[620px]">
+            <div className="flex gap-1.5">
+              <div className="w-[44px] shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                Часы
               </div>
-            )
-          })}
-        </div>
-      </div>
+              {dayColumns.map((day) => {
+                const { weekday, day: dayNumber } = formatDayLabel(day)
+                return (
+                  <div
+                    key={day}
+                    className="flex-1 text-center text-[11px] font-medium text-[var(--text-muted)]"
+                  >
+                    {weekday} {dayNumber}
+                  </div>
+                )
+              })}
+            </div>
 
-      {hovered?.item && (
-        <div
-          className="fixed z-50 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-lg pointer-events-none"
-          style={{ left: hovered.x + 10, top: hovered.y - 50 }}
-        >
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            {new Date(hovered.item.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
-          <p className="text-xs text-[var(--text-muted)]">Новости: {hovered.item.count}</p>
-          <p className={`text-xs font-semibold ${hovered.item.avgScore > 0 ? 'text-emerald-500' : hovered.item.avgScore < 0 ? 'text-red-500' : 'text-slate-400'}`}>
-            Индекс: {hovered.item.avgScore > 0 ? '+' : ''}{hovered.item.avgScore}
-          </p>
+            {HOURS.map((hour) => (
+              <div key={hour} className="mt-1.5 flex gap-1.5">
+                <div className="w-[44px] shrink-0 pt-1 text-[11px] tabular-nums text-[var(--text-muted)]">
+                  {formatHour(hour)}
+                </div>
+                {dayColumns.map((day) => {
+                  const value = valueFor.get(`${day}|${hour}`)
+                  const theme = getCellTheme(value ?? null)
+                  return (
+                    <div
+                      key={`${day}-${hour}`}
+                      title={
+                        value === undefined || value === null
+                          ? `${formatHour(hour)}: нет публикаций`
+                          : `${formatHour(hour)}: индекс ${value > 0 ? '+' : ''}${value}`
+                      }
+                      className={clsx(
+                        'flex h-[26px] flex-1 items-center justify-center rounded-[4px] text-[11px] font-semibold tabular-nums',
+                        value === undefined || value === null
+                          ? 'bg-[var(--border-subtle)] text-[var(--text-muted)]'
+                          : '',
+                      )}
+                      style={
+                        value === undefined || value === null
+                          ? undefined
+                          : { backgroundColor: theme.background, color: theme.color }
+                      }
+                    >
+                      {value === undefined || value === null ? '—' : `${value > 0 ? '+' : ''}${value}`}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       )}
-    </div>
+
+      <p className="mt-4 text-[11px] leading-4 text-[var(--text-muted)]">
+        Индекс = доля позитива − доля негатива — чем насыщеннее, тем сильнее сигнал
+      </p>
+    </section>
   )
 }

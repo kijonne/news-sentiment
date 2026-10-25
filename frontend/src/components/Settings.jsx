@@ -1,691 +1,961 @@
-import { useState, useRef } from 'react'
-import { useAuth } from '../hooks/useAuth'
-import { useTheme } from '../hooks/useTheme'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAuth } from '../hooks/useAuth.jsx'
+import { useTheme } from '../hooks/useTheme.jsx'
+import api from '../hooks/api'
 import {
+  Bell,
   Check,
-  Key,
-  Plus,
-  X,
-  Newspaper,
-  Sun,
-  Moon,
-  Layers,
-  Maximize2,
-  Minimize2,
-  Zap,
-  TrendingDown,
-  Camera,
-  Save,
-  XCircle,
-  LogOut,
+  ChevronDown,
+  Download,
+  KeyRound,
+  Languages,
   Lock,
+  LogOut,
+  Moon,
+  Palette,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Sun,
+  Trash2,
+  Zap,
 } from 'lucide-react'
-import clsx from 'clsx'
-import TelegramSettings from './TelegramSettings'
 
-function SectionNumber({ num }) {
+const BRAND = '#7956FF'
+const BRAND_SOFT = '#B4A0FF'
+
+const TABS = [
+  { id: 'profile', label: 'Профиль' },
+  { id: 'notifications', label: 'Уведомления' },
+  { id: 'integrations', label: 'Интеграции' },
+  { id: 'sources', label: 'Источники' },
+  { id: 'appearance', label: 'Внешний вид' },
+  { id: 'security', label: 'Безопасность' },
+]
+
+const readPref = (key, fallback) => {
+  try {
+    const stored = localStorage.getItem(key)
+    return stored === null ? fallback : JSON.parse(stored)
+  } catch {
+    return fallback
+  }
+}
+
+const writePref = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* ignore */
+  }
+}
+
+const initialsOf = (name = '') =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'AK'
+
+const formatDate = (value) => {
+  if (!value) return null
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+/* ------------------------------------------------------------------ */
+/* Primitives                                                          */
+/* ------------------------------------------------------------------ */
+
+function SectionCard({ number, title, id, children, className = '' }) {
   return (
-    <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary-50 text-sm font-bold text-primary-600">
-      {num}
-    </span>
+    <section
+      id={id}
+      className={`flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6 ${className}`}
+    >
+      <div className="mb-6 flex items-baseline gap-2.5">
+        <span className="text-[15px] font-normal leading-none text-[var(--text-primary)]">{number}</span>
+        <h2 className="text-[15px] font-semibold leading-none text-[var(--text-primary)]">{title}</h2>
+      </div>
+      {children}
+    </section>
   )
 }
 
-function Toggle({ checked, onChange, id }) {
+function Toggle({ checked, onChange, label, description, id }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <label htmlFor={id} className="block cursor-pointer text-[13px] font-medium text-[var(--text-primary)]">
+          {label}
+        </label>
+        {description ? (
+          <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">{description}</p>
+        ) : null}
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative mt-0.5 h-[19px] w-[33px] shrink-0 rounded-full transition-colors ${
+          checked ? 'bg-[var(--brand-bright)]' : 'bg-[var(--bg-card-active)]'
+        }`}
+      >
+        <span
+          className={`absolute top-[2px] h-[15px] w-[15px] rounded-full transition-all ${
+            checked ? 'left-[16px] bg-white' : 'left-[2px] bg-[var(--text-muted)]'
+          }`}
+        />
+      </button>
+    </div>
+  )
+}
+
+function Select({ value, onChange, options, id, className = '' }) {
+  return (
+    <div className={`relative ${className}`}>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--input-bg)] py-2.5 pl-3.5 pr-9 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)]"
+      >
+        {options.map((option) => (
+          <option key={option.value ?? option} value={option.value ?? option}>
+            {option.label ?? option}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+        strokeWidth={2}
+      />
+    </div>
+  )
+}
+
+function LabeledField({ label, children, hint }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 text-[13px] font-medium text-[var(--text-secondary)]">{label}</p>
+      {children}
+      {hint ? <p className="mt-2 text-xs text-[var(--text-muted)]">{hint}</p> : null}
+    </div>
+  )
+}
+
+function PrimaryButton({ children, className = '', ...props }) {
   return (
     <button
       type="button"
-      role="switch"
-      id={id}
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={clsx(
-        'relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2',
-        checked ? 'bg-primary-500' : 'bg-slate-200',
-      )}
+      {...props}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      style={{ backgroundColor: BRAND }}
     >
-      <span
-        className={clsx(
-          'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200',
-          checked ? 'translate-x-6' : 'translate-x-1',
-        )}
-      />
+      {children}
     </button>
   )
 }
 
-function CheckItem({ label, defaultChecked = false }) {
-  const [checked, setChecked] = useState(defaultChecked)
+function GhostButton({ children, className = '', ...props }) {
   return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-lg p-3 transition-colors hover:bg-slate-50">
-      <div
-        className={clsx(
-          'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border transition-colors',
-          checked ? 'border-primary-500 bg-primary-500' : 'border-slate-300 bg-white',
-        )}
-        onClick={() => setChecked(!checked)}
-      >
-        {checked && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
-      </div>
-      <span className="text-sm text-slate-700">{label}</span>
-    </label>
+    <button
+      type="button"
+      {...props}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--primary-border)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+    >
+      {children}
+    </button>
   )
 }
 
-function Tag({ label, onRemove }) {
+function Badge({ children, tone = 'neutral' }) {
+  const tones = {
+    neutral: 'border-[var(--border)] text-[var(--text-secondary)]',
+    success: 'border-[var(--positive)]/40 text-[var(--positive)]',
+    brand: 'border-[var(--primary-border)] text-[var(--brand-bright)]',
+  }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-sm text-slate-700 transition-colors hover:bg-slate-200">
-      {label}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-slate-300 transition-colors"
-      >
-        <X className="h-3 w-3 text-slate-500" />
-      </button>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${tones[tone]}`}
+    >
+      {children}
     </span>
   )
 }
 
-export default function Settings() {
-  const { user, updateProfile, updateAvatar, changePassword, logout } = useAuth()
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
-  const [editing, setEditing] = useState(false)
-  const [profileForm, setProfileForm] = useState({ name: '', email: '', role: '' })
-  const [avatarPreview, setAvatarPreview] = useState(null)
-  const [avatarFile, setAvatarFile] = useState(null)
-  const [avatarError, setAvatarError] = useState('')
-  const [avatarLoading, setAvatarLoading] = useState(false)
-  const [saved, setSaved] = useState(false)
+export default function Settings({ onNavigate }) {
+  const {
+    user,
+    logout,
+    updateProfile: saveProfileRequest,
+    updateAvatar: uploadAvatarRequest,
+    changePassword: requestPasswordChange,
+    getConsentStatus,
+    updateTelegramConsent,
+  } = useAuth()
+  const { theme, setTheme } = useTheme()
+
+  const [profile, setProfile] = useState({ name: '', email: '', avatarUrl: null })
+  const [profileState, setProfileState] = useState('idle')
+  const [profileError, setProfileError] = useState('')
   const fileInputRef = useRef(null)
 
-  const [telegramNotif, setTelegramNotif] = useState(true)
-  const [alertIndex, setAlertIndex] = useState(true)
-  const [alertNegative, setAlertNegative] = useState(true)
+  const [consent, setConsent] = useState(null)
+  const [telegramState, setTelegramState] = useState('idle')
+  const [telegramError, setTelegramError] = useState('')
 
+  const [sources, setSources] = useState([])
+  const [sourcesSummary, setSourcesSummary] = useState(null)
+
+  const [activeTab, setActiveTab] = useState('profile')
+  const [digestTime, setDigestTime] = useState(() => readPref('mn.digestTime', '09:00'))
+  const [timezone, setTimezone] = useState(() => readPref('mn.timezone', 'Москва - UTC+3'))
+  const [dailyDigest, setDailyDigest] = useState(() => readPref('mn.dailyDigest', true))
+  const [toneShift, setToneShift] = useState(() => readPref('mn.toneShift', true))
+  const [communityReplies, setCommunityReplies] = useState(() => readPref('mn.communityReplies', false))
+  const [productUpdates, setProductUpdates] = useState(() => readPref('mn.productUpdates', true))
+  const [aiSignals, setAiSignals] = useState(() => readPref('mn.aiSignals', true))
+  const [hideDuplicates, setHideDuplicates] = useState(() => readPref('mn.hideDuplicates', false))
+  const [reduceMotion, setReduceMotion] = useState(() => readPref('mn.reduceMotion', false))
+  const [density, setDensity] = useState(() => readPref('mn.density', 'Комфортная'))
+  const [publicationLanguage, setPublicationLanguage] = useState(() => readPref('mn.publicationLanguage', 'Русский и английский'))
+  const [startTopic, setStartTopic] = useState(() => readPref('mn.startTopic', 'Все новости'))
+  const [preferredSources, setPreferredSources] = useState(() => readPref('mn.preferredSources', []))
+  const [twoFactor, setTwoFactor] = useState(() => readPref('mn.twoFactor', false))
   const [passwordOpen, setPasswordOpen] = useState(false)
-  const [passwordForm, setPasswordForm] = useState({ old: '', new: '', confirm: '' })
-  const [passwordError, setPasswordError] = useState('')
-  const [passwordSaved, setPasswordSaved] = useState(false)
-  const [passwordLoading, setPasswordLoading] = useState(false)
 
-  const { theme, setTheme, isDark } = useTheme()
-  const [density, setDensity] = useState('comfortable')
-  const [showSentiment, setShowSentiment] = useState(true)
-  const [showSources, setShowSources] = useState(true)
-  const [showTrending, setShowTrending] = useState(false)
+  /* ----------------------------- data ----------------------------- */
 
-  const [sources, setSources] = useState([
-    { name: 'РИА Новости', checked: true },
-    { name: 'TASS', checked: true },
-    { name: 'Interfax', checked: true },
-    { name: 'Meduza', checked: false },
-    { name: 'BBC Russian', checked: true },
-  ])
-  const [blacklist, setBlacklist] = useState(['Политика', 'Спам'])
-  const [preferred, setPreferred] = useState(['Технологии', 'Финансы', 'ИИ'])
-
-  const displayName = user?.name || 'Алиса'
-  const displayEmail = user?.email || 'alisa@example.com'
-  const displayRole = user?.role || 'Аналитик'
-  const displayAvatar = user?.avatarUrl || null
-
-  const [saving, setSaving] = useState(false)
-
-  const toggleSource = (idx) => {
-    setSources((prev) =>
-      prev.map((s, i) => (i === idx ? { ...s, checked: !s.checked } : s)),
-    )
-  }
-
-  const removeBlacklist = (idx) => {
-    setBlacklist((prev) => prev.filter((_, i) => i !== idx))
-  }
-
-  const removePreferred = (idx) => {
-    setPreferred((prev) => prev.filter((_, i) => i !== idx))
-  }
-
-  const handleEditClick = () => {
-    setProfileForm({ name: displayName, email: displayEmail, role: displayRole })
-    setAvatarPreview(null)
-    setAvatarFile(null)
-    setAvatarError('')
-    setEditing(true)
-    setSaved(false)
-  }
-
-  const handleCancel = () => {
-    setEditing(false)
-    setAvatarFile(null)
-    setAvatarPreview(null)
-    setAvatarError('')
-    setSaved(false)
-  }
-
-  const handleAvatarClick = () => {
-    fileInputRef.current?.click()
-  }
-
-  const handleAvatarChange = (e) => {
-    const file = e.target.files?.[0]
-    setAvatarError('')
-    if (!file) return
-
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
-    if (!allowedTypes.includes(file.type)) {
-      setAvatarError('Неподдерживаемый формат. Используйте JPG, PNG или WebP.')
-      return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setAvatarError('Размер файла не должен превышать 5 МБ.')
-      return
-    }
-
-    setAvatarLoading(true)
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const result = event.target?.result
-      if (typeof result === 'string') {
-        setAvatarPreview(result)
-        setAvatarFile(file)
-      }
-      setAvatarLoading(false)
-    }
-    reader.onerror = () => {
-      setAvatarError('Ошибка чтения файла. Попробуйте ещё раз.')
-      setAvatarLoading(false)
-    }
-    reader.readAsDataURL(file)
-  }
-
-  const handleProfileSave = async () => {
-    console.log('[settings] handleProfileSave, user:', user?.name, 'editing:', editing)
-    if (!profileForm.name.trim()) {
-      setAvatarError('Имя не может быть пустым.')
-      return
-    }
-    if (!profileForm.email.trim()) {
-      setAvatarError('Email не может быть пустым.')
-      return
-    }
-
-    setSaving(true)
-    setAvatarError('')
-
-    try {
-      if (avatarFile) {
-        const formData = new FormData()
-        formData.append('file', avatarFile)
-        console.log('[settings] uploading avatar...')
-        await updateAvatar(formData)
-        console.log('[settings] avatar uploaded')
-      }
-      console.log('[settings] updating profile...')
-      await updateProfile({
-        name: profileForm.name.trim(),
-        email: profileForm.email.trim(),
+  useEffect(() => {
+    let active = true
+    api
+      .get('/profile')
+      .then((response) => {
+        if (!active) return
+        const data = response.data || {}
+        setProfile({
+          name: data.name || '',
+          email: data.email || '',
+          avatarUrl: data.avatarUrl || null,
+        })
       })
-      console.log('[settings] profile updated')
-      setEditing(false)
-      setSaved(true)
-      setAvatarFile(null)
-      setAvatarPreview(null)
-      setAvatarError('')
-      setTimeout(() => setSaved(false), 3000)
-    } catch (e) {
-      console.log('[settings] save error:', e)
-      const isUnauthorized = e?.response?.status === 401
-      setAvatarError(isUnauthorized ? 'Сессия истекла. Пожалуйста, войдите заново.' : 'Ошибка сохранения профиля.')
-    } finally {
-      setSaving(false)
+      .catch(() => {})
+    return () => {
+      active = false
     }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    getConsentStatus()
+      .then((data) => {
+        if (active) setConsent(data)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [getConsentStatus])
+
+  useEffect(() => {
+    let active = true
+    api
+      .get('/sources/summary')
+      .then((response) => {
+        if (!active) return
+        setSourcesSummary(response.data)
+      })
+      .catch(() => {})
+    api
+      .get('/sources', { params: { page: 1, page_size: 12 } })
+      .then((response) => {
+        if (!active) return
+        const items = response.data?.items || response.data?.sources || []
+        setSources(items)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (user) {
+      setProfile((prev) => ({
+        ...prev,
+        name: prev.name || user.name || '',
+        email: prev.email || user.email || '',
+        avatarUrl: prev.avatarUrl || user.avatarUrl || user.avatar_url || null,
+      }))
+    }
+  }, [user])
+
+  const persist = useCallback((key, value, setter) => {
+    setter(value)
+    writePref(key, value)
+  }, [])
+
+  const splitName = useMemo(() => {
+    const parts = (profile.name || '').trim().split(/\s+/)
+    return { first: parts[0] || '', last: parts.slice(1).join(' ') }
+  }, [profile.name])
+
+  const handleProfileChange = (field, value) => {
+    setProfile((prev) => ({ ...prev, [field]: value }))
   }
 
-  const handlePasswordChange = async () => {
-    console.log('[settings] handlePasswordChange')
-    if (passwordForm.new !== passwordForm.confirm) {
-      setPasswordError('Новые пароли не совпадают.')
-      return
-    }
-    if (passwordForm.new.length < 8) {
-      setPasswordError('Пароль должен содержать не менее 8 символов.')
-      return
-    }
-
-    setPasswordLoading(true)
-    setPasswordError('')
-    setPasswordSaved(false)
-
+  const saveProfile = async () => {
+    setProfileState('saving')
+    setProfileError('')
     try {
-      console.log('[settings] calling changePassword...')
-      await changePassword(passwordForm.old, passwordForm.new)
-      console.log('[settings] password changed')
-      setPasswordOpen(false)
-      setPasswordForm({ old: '', new: '', confirm: '' })
-      setPasswordSaved(true)
-      setTimeout(() => setPasswordSaved(false), 3000)
-    } catch (e) {
-      console.log('[settings] password change error:', e)
-      setPasswordError('Ошибка изменения пароля. Проверьте текущий пароль.')
-    } finally {
-      setPasswordLoading(false)
+      const data = await saveProfileRequest({
+        name: profile.name.trim(),
+        email: profile.email.trim(),
+      })
+      if (data) {
+        setProfile((prev) => ({
+          ...prev,
+          name: data.name ?? prev.name,
+          email: data.email ?? prev.email,
+          avatarUrl: data.avatarUrl ?? prev.avatarUrl,
+        }))
+      }
+      setProfileState('saved')
+      setTimeout(() => setProfileState('idle'), 2000)
+    } catch (error) {
+      setProfileError(
+        error?.response?.data?.detail || 'Не удалось сохранить профиль. Проверьте данные и попробуйте ещё раз.'
+      )
+      setProfileState('error')
     }
   }
 
-  const profileSection = (
-    <div className="card p-6 sm:p-7">
-      <div className="mb-5 flex items-center gap-3">
-        <SectionNumber num={1} />
-        <h2 className="text-base font-semibold text-slate-900">Профиль</h2>
+  const uploadAvatar = async (file) => {
+    if (!file) return
+    const formData = new FormData()
+    formData.append('file', file)
+    try {
+      const data = await uploadAvatarRequest(formData)
+      if (data?.avatarUrl) {
+        setProfile((prev) => ({ ...prev, avatarUrl: data.avatarUrl }))
+      }
+    } catch (error) {
+      setProfileError(
+        error?.response?.data?.detail || 'Не удалось загрузить изображение. Формат: JPG или PNG, до 2 МБ.'
+      )
+    }
+  }
+
+  const toggleTelegram = async (enabled) => {
+    setTelegramState('saving')
+    setTelegramError('')
+    try {
+      const data = await updateTelegramConsent(enabled)
+      setConsent(data)
+    } catch (error) {
+      setTelegramError(
+        error?.response?.data?.detail || 'Не удалось изменить настройки Telegram. Попробуйте ещё раз.'
+      )
+    } finally {
+      setTelegramState('idle')
+    }
+  }
+
+  const telegramConnected = Boolean(consent?.telegram_notifications)
+  const activeSources = sources.filter((source) => source.is_active)
+  const totalSources = sourcesSummary?.total_sources ?? sources.length
+  const visibleSources = activeSources.slice(0, 4)
+
+  const scrollToSection = (id) => {
+    setActiveTab(id)
+    const node = document.getElementById(id)
+    if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const avatarSrc = profile.avatarUrl
+    ? profile.avatarUrl.startsWith('http')
+      ? profile.avatarUrl
+      : `/uploads/avatars/${profile.avatarUrl.split('/').pop()}`
+    : null
+
+  return (
+    <div className="space-y-6">
+      {/* Title row */}
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[30px] font-bold leading-[1.15] tracking-tight text-[var(--text-primary)] sm:text-[36px]">
+            Пространство под Вас
+          </h1>
+          <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+            Профиль, уведомления и всё, что делает работу с новостями удобнее.
+          </p>
+        </div>
+        <PrimaryButton onClick={saveProfile} disabled={profileState === 'saving'}>
+          {profileState === 'saving' ? (
+            <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+          ) : (
+            <Check className="h-4 w-4" strokeWidth={2.4} />
+          )}
+          Сохранить изменения
+        </PrimaryButton>
       </div>
 
-      {editing ? (
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-            <div className="relative">
-              <div
-                className="flex h-20 w-20 cursor-pointer items-center justify-center overflow-hidden rounded-2xl bg-primary-100 text-2xl font-bold text-primary-700 shadow-sm"
-                onClick={handleAvatarClick}
-              >
-                {avatarPreview ? (
-                  <img src={avatarPreview} alt="Avatar preview" className="h-full w-full object-cover" />
-                ) : (
-                  profileForm.name.charAt(0).toUpperCase() || 'А'
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={handleAvatarClick}
-                className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-primary-600 text-white shadow-sm hover:bg-primary-700"
-              >
-                <Camera className="h-3.5 w-3.5" />
-              </button>
+      {/* Cards */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+        {/* 01 — Профиль */}
+        <SectionCard number="01" title="Личный профиль" id="profile">
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--bg-card-active)] text-xl font-semibold text-[var(--text-secondary)]">
+              {avatarSrc ? (
+                <img src={avatarSrc} alt="Аватар" className="h-full w-full object-cover" />
+              ) : (
+                initialsOf(profile.name)
+              )}
             </div>
-            <div className="flex flex-col gap-2">
-              <button type="button" onClick={handleAvatarClick} className="text-sm font-medium text-primary-600 hover:text-primary-500 text-left">
-                Изменить аватар
-              </button>
+            <div className="min-w-0">
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/png,image/jpeg"
                 className="hidden"
-                onChange={handleAvatarChange}
+                onChange={(event) => uploadAvatar(event.target.files?.[0])}
               />
-              {avatarLoading && <p className="text-xs text-slate-500">Загрузка...</p>}
-              {avatarError && <p className="text-xs text-red-600">{avatarError}</p>}
-              {avatarPreview && (
-                <div className="flex items-center gap-2">
-                  <img src={avatarPreview} alt="Preview" className="h-10 w-10 rounded-lg object-cover" />
-                  <span className="text-xs text-slate-500">Предпросмотр</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Имя</label>
-              <input
-                type="text"
-                value={profileForm.name}
-                onChange={(e) => setProfileForm((prev) => ({ ...prev, name: e.target.value }))}
-                className="input"
-                placeholder="Алиса"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input
-                type="email"
-                value={profileForm.email}
-                onChange={(e) => setProfileForm((prev) => ({ ...prev, email: e.target.value }))}
-                className="input"
-                placeholder="alisa@example.com"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Роль</label>
-              <input
-                type="text"
-                value={profileForm.role}
-                onChange={(e) => setProfileForm((prev) => ({ ...prev, role: e.target.value }))}
-                className="input"
-                placeholder="Аналитик"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 pt-4 border-t border-gray-100">
-            {saved && (
-              <span className="flex items-center gap-1 text-sm text-green-600">
-                <Check className="h-4 w-4" />
-                Профиль сохранён
-              </span>
-            )}
-            <button type="button" onClick={handleProfileSave} disabled={saving} className="btn-primary flex items-center gap-2">
-              {saving ? (
-                <>Сохранение...</>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  Сохранить изменения
-                </>
-              )}
-            </button>
-            <button type="button" onClick={handleCancel} className="btn-secondary flex items-center gap-2">
-              <XCircle className="h-4 w-4" />
-              Отмена
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-primary-100 text-xl font-bold text-primary-700 shadow-sm">
-              {displayAvatar ? (
-                <img src={displayAvatar} alt={displayName} className="h-full w-full object-cover" />
-              ) : (
-                displayName.charAt(0).toUpperCase()
-              )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-semibold text-slate-900">{displayName}</p>
-                <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                  Подтвержден
-                </span>
-              </div>
-              <p className="mt-0.5 text-sm text-slate-500">{displayEmail}</p>
-              <p className="text-xs text-slate-400">{displayRole}</p>
-            </div>
-          </div>
-          <button type="button" onClick={handleEditClick} className="btn-primary w-fit rounded-lg px-5 py-2.5 text-sm font-medium sm:ml-auto">
-            Изменить
-          </button>
-        </div>
-      )}
-    </div>
-  )
-
-  return (
-    <div className="mx-auto max-w-[1200px] space-y-5 animate-fade-in-down">
-      <div className="mb-2">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
-          Настройки
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Настройте под себя работу с платформой
-        </p>
-      </div>
-
-      <div className="grid gap-5">
-        {profileSection}
-
-        <div className="card p-6 sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <SectionNumber num={2} />
-            <h2 className="text-base font-semibold text-slate-900">Уведомления</h2>
-          </div>
-          <div className="space-y-4">
-            <TelegramSettings
-              telegramConnected={telegramNotif}
-              onConnect={() => setTelegramNotif(true)}
-              onDisconnect={() => setTelegramNotif(false)}
-              onNotifyToggle={(key, value) => {
-                if (key === 'breakingNews') setAlertIndex(value)
-                if (key === 'eveningDigest') setAlertNegative(value)
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="card p-6 sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <SectionNumber num={3} />
-            <h2 className="text-base font-semibold text-slate-900">Источники и фильтры</h2>
-          </div>
-          <div className="grid gap-5 md:grid-cols-3">
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-5">
-              <div className="mb-4 flex items-center gap-2">
-                <Newspaper className="h-4 w-4 text-primary-600" />
-                <p className="text-sm font-semibold text-slate-800">Источники по умолчанию</p>
-              </div>
-              <div className="space-y-2">
-                {sources.map((s, i) => (
-                  <label key={i} className="flex cursor-pointer items-center gap-3 rounded-lg p-2.5 transition-colors hover:bg-white">
-                    <div
-                      className={clsx(
-                        'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border transition-colors',
-                        s.checked ? 'border-primary-500 bg-primary-500' : 'border-slate-300 bg-white',
-                      )}
-                      onClick={() => toggleSource(i)}
-                    >
-                      {s.checked && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
-                    </div>
-                    <span className="text-sm text-slate-700">{s.name}</span>
-                  </label>
-                ))}
-              </div>
-              <button type="button" className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:border-primary-300 hover:text-primary-600">
-                <Plus className="h-4 w-4" />
-                Добавить источник
-              </button>
-            </div>
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-5">
-              <div className="mb-4 flex items-center gap-2">
-                <TrendingDown className="h-4 w-4 text-red-500" />
-                <p className="text-sm font-semibold text-slate-800">Чёрный список тем</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {blacklist.map((t, i) => (
-                  <Tag key={i} label={t} onRemove={() => removeBlacklist(i)} />
-                ))}
-                {blacklist.length === 0 && (
-                  <p className="text-xs text-slate-400">Темы не добавлены</p>
-                )}
-              </div>
-              <input
-                type="text"
-                placeholder="Добавить тему..."
-                className="mt-4 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-100"
-              />
-            </div>
-            <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-5">
-              <div className="mb-4 flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-500" />
-                <p className="text-sm font-semibold text-slate-800">Предпочтительные темы</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {preferred.map((t, i) => (
-                  <Tag key={i} label={t} onRemove={() => removePreferred(i)} />
-                ))}
-                {preferred.length === 0 && (
-                  <p className="text-xs text-slate-400">Темы не добавлены</p>
-                )}
-              </div>
-              <input
-                type="text"
-                placeholder="Добавить тему..."
-                className="mt-4 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-100"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="card p-6 sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <SectionNumber num={4} />
-            <h2 className="text-base font-semibold text-slate-900">Отображение</h2>
-          </div>
-          <div className="space-y-6">
-            <div>
-              <p className="mb-3 text-sm font-medium text-slate-700">Тема интерфейса</p>
-              <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-                <button
-                  type="button"
-                  onClick={() => setTheme('light')}
-                  className={clsx(
-                    'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors',
-                    theme === 'light'
-                      ? 'bg-white text-primary-700 shadow-sm dark:bg-slate-700 dark:text-slate-200'
-                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
-                  )}
-                >
-                  <Sun className="h-4 w-4" />
-                  Светлая
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme('dark')}
-                  className={clsx(
-                    'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors',
-                    theme === 'dark'
-                      ? 'bg-white text-primary-700 shadow-sm dark:bg-slate-700 dark:text-slate-200'
-                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
-                  )}
-                >
-                  <Moon className="h-4 w-4" />
-                  Тёмная
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme('system')}
-                  className={clsx(
-                    'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors',
-                    theme === 'system'
-                      ? 'bg-white text-primary-700 shadow-sm dark:bg-slate-700 dark:text-slate-200'
-                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
-                  )}
-                >
-                  Системная
-                </button>
-              </div>
-            </div>
-            <div>
-              <p className="mb-3 text-sm font-medium text-slate-700">Плотность отображения</p>
-              <div className="flex flex-wrap gap-2">
-                {([
-                  { key: 'compact', label: 'Компактная', icon: Minimize2 },
-                  { key: 'comfortable', label: 'Обычная', icon: Layers },
-                  { key: 'spacious', label: 'Разреженная', icon: Maximize2 },
-                ]).map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => setDensity(item.key)}
-                      className={clsx(
-                        'flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors',
-                        density === item.key
-                          ? 'border-primary-300 bg-primary-50 text-primary-700'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50',
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {item.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            <div className="border-t border-slate-100 pt-5">
-              <p className="mb-3 text-sm font-medium text-slate-700">Что показывать на главной странице</p>
-              <div className="space-y-1">
-                <CheckItem label="Анализ тональности" defaultChecked={showSentiment} />
-                <CheckItem label="Источники новостей" defaultChecked={showSources} />
-                <CheckItem label="Тренды дня" defaultChecked={showTrending} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card p-6 sm:p-7">
-          <div className="mb-5 flex items-center gap-3">
-            <SectionNumber num={5} />
-            <h2 className="text-base font-semibold text-slate-900">Аккаунт</h2>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setPasswordOpen(!passwordOpen)
-                setPasswordError('')
-              }}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50"
-            >
-              <Lock className="h-4 w-4 text-slate-500" />
-              {passwordOpen ? 'Закрыть смену пароля' : 'Изменить пароль'}
-            </button>
-            <button
-              type="button"
-              onClick={logout}
-              className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-5 py-2.5 text-sm font-medium text-red-600 shadow-sm transition-colors hover:bg-red-50 hover:border-red-300"
-            >
-              <LogOut className="h-4 w-4" />
-              Выйти из аккаунта
-            </button>
-          </div>
-
-          {passwordOpen && (
-            <div className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5">
-              {passwordSaved && (
-                <div className="flex items-center gap-2 text-sm text-green-600">
-                  <Check className="h-4 w-4" />
-                  Пароль успешно изменён
-                </div>
-              )}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Текущий пароль</label>
-                <input
-                  type="password"
-                  value={passwordForm.old}
-                  onChange={(e) => setPasswordForm((prev) => ({ ...prev, old: e.target.value }))}
-                  className="input"
-                  placeholder="Введите текущий пароль"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Новый пароль</label>
-                <input
-                  type="password"
-                  value={passwordForm.new}
-                  onChange={(e) => setPasswordForm((prev) => ({ ...prev, new: e.target.value }))}
-                  className="input"
-                  placeholder="Введите новый пароль (мин. 8 символов)"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Подтверждение пароля</label>
-                <input
-                  type="password"
-                  value={passwordForm.confirm}
-                  onChange={(e) => setPasswordForm((prev) => ({ ...prev, confirm: e.target.value }))}
-                  className="input"
-                  placeholder="Подтвердите новый пароль"
-                />
-              </div>
-              {passwordError && <p className="text-xs text-red-600">{passwordError}</p>}
               <button
                 type="button"
-                onClick={handlePasswordChange}
-                disabled={passwordLoading}
-                className="btn-primary flex items-center gap-2"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--primary-border)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card-hover)]"
               >
-                {passwordLoading ? (
-                  <>Сохранение...</>
-                ) : (
-                  <>
-                    <Key className="h-4 w-4" />
-                    Сменить пароль
-                  </>
-                )}
+                <Plus className="h-4 w-4 text-[var(--brand-bright)]" strokeWidth={2.4} />
+                Загрузить фото
               </button>
+              <p className="mt-2.5 text-xs text-[var(--text-muted)]">
+                JPG, PNG - до 2 МБ - от 200 × 200 px
+              </p>
             </div>
-          )}
+          </div>
+
+          <div className="mt-7 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <LabeledField label="Имя">
+              <input
+                value={splitName.first}
+                onChange={(event) =>
+                  handleProfileChange('name', `${event.target.value} ${splitName.last}`.trim())
+                }
+                className="w-full border-b border-[var(--border)] bg-transparent pb-2 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--brand-bright)]"
+                placeholder="Имя"
+              />
+            </LabeledField>
+            <LabeledField label="Фамилия">
+              <input
+                value={splitName.last}
+                onChange={(event) =>
+                  handleProfileChange('name', `${splitName.first} ${event.target.value}`.trim())
+                }
+                className="w-full border-b border-[var(--border)] bg-transparent pb-2 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--brand-bright)]"
+                placeholder="Фамилия"
+              />
+            </LabeledField>
+            <LabeledField label="Email">
+              <input
+                type="email"
+                value={profile.email}
+                onChange={(event) => handleProfileChange('email', event.target.value)}
+                className="w-full border-b border-[var(--border)] bg-transparent pb-2 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--brand-bright)]"
+                placeholder="name@example.com"
+              />
+            </LabeledField>
+            <div className="flex items-end pb-2">
+              {profile.email ? (
+                <Badge tone="success">
+                  <Check className="h-3 w-3" strokeWidth={3} />
+                  Адрес подтверждён
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+
+          {profileError ? (
+            <p className="mt-4 rounded-xl border border-[var(--negative)]/30 bg-[var(--negative)]/10 px-3.5 py-2.5 text-xs text-[var(--negative)]">
+              {profileError}
+            </p>
+          ) : null}
+
+        </SectionCard>
+
+        {/* 02 — Уведомления */}
+        <SectionCard number="02" title="Уведомления" id="notifications">
+          <div className="divide-y divide-[var(--border-subtle)]">
+            <Toggle
+              id="toggle-daily-digest"
+              label="Ежедневная сводка"
+              description="Главные темы и настроение дня на почту"
+              checked={dailyDigest}
+              onChange={(value) => persist('mn.dailyDigest', value, setDailyDigest)}
+            />
+            <Toggle
+              id="toggle-tone-shift"
+              label="Заметные изменения тональности"
+              description="Когда индекс по вашим темам меняется на 10 п.п."
+              checked={toneShift}
+              onChange={(value) => persist('mn.toneShift', value, setToneShift)}
+            />
+            <Toggle
+              id="toggle-community"
+              label="Ответы в сообществе"
+              description="Комментарии к вашим публикациям"
+              checked={communityReplies}
+              onChange={(value) => persist('mn.communityReplies', value, setCommunityReplies)}
+            />
+            <Toggle
+              id="toggle-product"
+              label="Обновления продукта"
+              description="Новые функции и новости MoodNews"
+              checked={productUpdates}
+              onChange={(value) => persist('mn.productUpdates', value, setProductUpdates)}
+            />
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-2">
+            <LabeledField label="Время сводки">
+              <Select
+                id="select-digest-time"
+                value={digestTime}
+                onChange={(value) => persist('mn.digestTime', value, setDigestTime)}
+                options={['08:00', '09:00', '10:00', '12:00', '18:00', '20:00']}
+              />
+            </LabeledField>
+            <LabeledField label="Часовой пояс">
+              <Select
+                id="select-timezone"
+                value={timezone}
+                onChange={(value) => persist('mn.timezone', value, setTimezone)}
+                options={['Москва - UTC+3', 'Екатеринбург - UTC+5', 'Новосибирск - UTC+7', 'Калининград - UTC+2']}
+              />
+            </LabeledField>
+          </div>
+        </SectionCard>
+
+        {/* 03 — Интеграции */}
+        <SectionCard number="03" title="Telegram-интеграция" id="integrations">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-card-active)] text-sm font-semibold text-[var(--text-secondary)]">
+                @
+              </span>
+              <div>
+                <p className="text-sm font-medium text-[var(--text-primary)]">
+                  {telegramConnected ? 'Подключён' : 'Не подключён'}
+                </p>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {telegramConnected ? '@moodnews' : 'Привяжите Telegram, чтобы получать сводки'}
+                </p>
+              </div>
+            </div>
+            {telegramConnected ? (
+              <Badge tone="success">
+                <Check className="h-3 w-3" strokeWidth={3} />
+                Подключён
+              </Badge>
+            ) : (
+              <Badge tone="neutral">Не подключён</Badge>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3.5">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-[var(--text-primary)]">Бот @MoodNewsBot</p>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                {telegramConnected ? 'Бот подключён' : 'Подключите бота, чтобы включить сводки'}
+              </p>
+            </div>
+            {telegramConnected ? (
+              <GhostButton onClick={() => toggleTelegram(false)} disabled={telegramState === 'saving'}>
+                Отключить
+              </GhostButton>
+            ) : (
+              <a
+                href="https://t.me/moodnews_alerts_bot"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-opacity hover:opacity-80"
+                style={{ backgroundColor: BRAND }}
+              >
+                Подключить
+              </a>
+            )}
+          </div>
+
+          <div className="mt-4 divide-y divide-[var(--border-subtle)]">
+            <Toggle
+              id="toggle-telegram-digest"
+              label="Отправлять сводку в Telegram"
+              description={`Ежедневно в ${digestTime} по вашему времени`}
+              checked={telegramConnected}
+              onChange={toggleTelegram}
+            />
+            <Toggle
+              id="toggle-ai-signals"
+              label="Мгновенные AI-сигналы"
+              description="Важные сдвиги по выбранным темам"
+              checked={aiSignals}
+              onChange={(value) => persist('mn.aiSignals', value, setAiSignals)}
+            />
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <GhostButton onClick={() => window.open('https://t.me/moodnews_alerts_bot', '_blank', 'noopener,noreferrer')}>
+              <Zap className="h-4 w-4" strokeWidth={2.2} />
+              Тестовое сообщение
+            </GhostButton>
+            {telegramError ? <p className="text-xs text-[var(--negative)]">{telegramError}</p> : null}
+          </div>
+
+          <p className="mt-4 text-xs leading-5 text-[var(--text-muted)]">
+            Бот не запрашивает пароль и не читает ваши переписки.
+          </p>
+        </SectionCard>
+
+        {/* 04 — Источники */}
+        <SectionCard number="04" title="Предпочтения источников" id="sources">
+          <p className="text-[13px] leading-5 text-[var(--text-secondary)]">
+            Приоритетные издания будут выше в вашей ленте. На расчёт общей статистики это не влияет.
+          </p>
+
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {visibleSources.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">Источники появятся после синхронизации ленты.</p>
+            ) : (
+              visibleSources.map((source) => {
+                const isPreferred = preferredSources.includes(source.id)
+                return (
+                  <div
+                    key={source.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] px-3.5 py-2.5"
+                  >
+                    <span className="min-w-0 truncate text-[13px] text-[var(--text-primary)]">{source.name}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isPreferred}
+                      aria-label={`Приоритет: ${source.name}`}
+                      onClick={() =>
+                        persist(
+                          'mn.preferredSources',
+                          isPreferred
+                            ? preferredSources.filter((id) => id !== source.id)
+                            : [...preferredSources, source.id],
+                          setPreferredSources
+                        )
+                      }
+                      className={`relative h-[19px] w-[33px] shrink-0 rounded-full transition-colors ${
+                        isPreferred ? 'bg-[var(--brand-bright)]' : 'bg-[var(--bg-card-active)]'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-[2px] h-[15px] w-[15px] rounded-full transition-all ${
+                          isPreferred ? 'left-[16px] bg-white' : 'left-[2px] bg-[var(--text-muted)]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )
+              })
+            )}
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <LabeledField label="Язык публикаций">
+              <Select
+                id="select-publication-language"
+                value={publicationLanguage}
+                onChange={(value) => persist('mn.publicationLanguage', value, setPublicationLanguage)}
+                options={['Русский и английский', 'Только русский', 'Только английский']}
+              />
+            </LabeledField>
+            <LabeledField label="Стартовая тема">
+              <Select
+                id="select-start-topic"
+                value={startTopic}
+                onChange={(value) => persist('mn.startTopic', value, setStartTopic)}
+                options={['Все новости', 'Экономика', 'Технологии и ИИ']}
+              />
+            </LabeledField>
+          </div>
+
+          <div className="mt-4 divide-y divide-[var(--border-subtle)]">
+            <Toggle
+              id="toggle-duplicates"
+              label="Скрывать похожие публикации"
+              description="Оставлять один материал из группы дубликатов"
+              checked={hideDuplicates}
+              onChange={(value) => persist('mn.hideDuplicates', value, setHideDuplicates)}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate?.('Источники')}
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-80"
+            style={{ color: BRAND_SOFT }}
+          >
+            Управление всеми {totalSources} источниками
+            <span aria-hidden="true">→</span>
+          </button>
+        </SectionCard>
+
+        {/* 05 — Внешний вид */}
+        <SectionCard number="05" title="Внешний вид" id="appearance">
+          <LabeledField label="Тема интерфейса">
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              {[
+                { value: 'dark', label: 'Тёмная', icon: Moon },
+                { value: 'light', label: 'Светлая', icon: Sun },
+                { value: 'system', label: 'Системная', icon: Palette },
+              ].map((option) => {
+                const active = theme === option.value
+                const Icon = option.icon
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setTheme(option.value)}
+                    className={`flex flex-col items-center gap-2 rounded-xl border px-3 py-3.5 text-[13px] transition-colors ${
+                      active
+                        ? 'border-[var(--brand-bright)] text-[var(--text-primary)]'
+                        : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--primary-border)]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" strokeWidth={2.2} />
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </LabeledField>
+
+          <div className="mt-6">
+            <LabeledField label="Плотность интерфейса">
+              <Select
+                id="select-density"
+                value={density}
+                onChange={(value) => persist('mn.density', value, setDensity)}
+                options={['Компактная', 'Комфортная', 'Просторная']}
+              />
+            </LabeledField>
+          </div>
+
+          <div className="mt-4 divide-y divide-[var(--border-subtle)]">
+            <Toggle
+              id="toggle-motion"
+              label="Уменьшить анимацию"
+              description="Меньше движения в графиках и переходах"
+              checked={reduceMotion}
+              onChange={(value) => persist('mn.reduceMotion', value, setReduceMotion)}
+            />
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-2">
+            <div className="flex items-center gap-3">
+              <Languages className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Язык интерфейса</p>
+                <p className="text-sm text-[var(--text-primary)]">Русский</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Bell className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+              <div>
+                <p className="text-xs text-[var(--text-muted)]">Формат даты</p>
+                <p className="text-sm text-[var(--text-primary)]">ДД.ММ.ГГГГ</p>
+              </div>
+            </div>
+          </div>
+        </SectionCard>
+
+        {/* 06 — Безопасность */}
+        <SectionCard number="06" title="Безопасность аккаунта" id="security">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-card-active)]">
+                <KeyRound className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={2.2} />
+              </span>
+              <div>
+                <p className="text-sm font-medium text-[var(--text-primary)]">Пароль</p>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {formatDate(profile.createdAt) ? `Обновлён ${formatDate(profile.createdAt)}` : 'Обновлён недавно'}
+                </p>
+              </div>
+            </div>
+            <GhostButton onClick={() => setPasswordOpen(true)}>
+              <Lock className="h-4 w-4" strokeWidth={2.2} />
+              Изменить пароль
+            </GhostButton>
+          </div>
+
+          <div className="mt-5 divide-y divide-[var(--border-subtle)]">
+            <Toggle
+              id="toggle-2fa"
+              label="Двухфакторная аутентификация"
+              description="Защита входа через приложение-аутентификатор"
+              checked={twoFactor}
+              onChange={(value) => persist('mn.twoFactor', value, setTwoFactor)}
+            />
+          </div>
+
+          <div className="mt-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Smartphone className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+                <div>
+                  <p className="text-[13px] font-medium text-[var(--text-primary)]">Текущий сеанс</p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {typeof navigator !== 'undefined' ? navigator.userAgent?.includes('Firefox') ? 'Firefox' : 'Chrome' : 'Chrome'} - {typeof navigator !== 'undefined' ? navigator.platform || 'macOS' : 'macOS'}
+                  </p>
+                </div>
+              </div>
+              <Badge tone="success">
+                <Check className="h-3 w-3" strokeWidth={3} />
+                Это устройство
+              </Badge>
+            </div>
+            <p className="mt-3 text-xs text-[var(--text-muted)]">
+              {new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} · Москва
+            </p>
+            <button
+              type="button"
+              className="mt-3 text-sm font-medium transition-opacity hover:opacity-80"
+              style={{ color: BRAND_SOFT }}
+            >
+              Завершить другие сеансы →
+            </button>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
+            <GhostButton>
+              <Download className="h-4 w-4" strokeWidth={2.2} />
+              Экспорт моих данных
+            </GhostButton>
+            <GhostButton
+              onClick={logout}
+              className="border-[var(--negative)]/30 text-[var(--negative)] hover:border-[var(--negative)]/60 hover:text-[var(--negative)]"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={2.2} />
+              Выйти
+            </GhostButton>
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 text-sm font-medium text-[var(--negative)] transition-opacity hover:opacity-80"
+            >
+              <Trash2 className="h-4 w-4" strokeWidth={2.2} />
+              Удалить аккаунт
+            </button>
+          </div>
+        </SectionCard>
+      </div>
+
+      {passwordOpen ? (
+        <PasswordModal
+          onClose={() => setPasswordOpen(false)}
+          onDone={() => setPasswordOpen(false)}
+          onSubmit={requestPasswordChange}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Password modal                                                      */
+/* ------------------------------------------------------------------ */
+
+function PasswordModal({ onClose, onDone, onSubmit }) {
+  const [oldPassword, setOldPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [state, setState] = useState('idle')
+  const [error, setError] = useState('')
+
+  const submit = async () => {
+    if (newPassword.length < 8) {
+      setError('Новый пароль должен содержать минимум 8 символов')
+      return
+    }
+    if (newPassword !== confirm) {
+      setError('Пароли не совпадают')
+      return
+    }
+    setState('saving')
+    setError('')
+    try {
+      await onSubmit(oldPassword, newPassword)
+      onDone()
+    } catch (err) {
+      setError(err?.response?.data?.detail || 'Не удалось изменить пароль')
+    } finally {
+      setState('idle')
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-card-active)]">
+            <ShieldCheck className="h-5 w-5 text-[var(--text-secondary)]" strokeWidth={2.2} />
+          </span>
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Изменить пароль</h3>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          <LabeledField label="Текущий пароль">
+            <input
+              type="password"
+              value={oldPassword}
+              onChange={(event) => setOldPassword(event.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
+            />
+          </LabeledField>
+          <LabeledField label="Новый пароль">
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
+            />
+          </LabeledField>
+          <LabeledField label="Повторите новый пароль">
+            <input
+              type="password"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
+            />
+          </LabeledField>
+        </div>
+
+        {error ? <p className="mt-4 text-xs text-[var(--negative)]">{error}</p> : null}
+
+        <div className="mt-6 flex justify-end gap-3">
+          <GhostButton onClick={onClose}>Отмена</GhostButton>
+          <PrimaryButton onClick={submit} disabled={state === 'saving'}>
+            {state === 'saving' ? (
+              <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+            ) : (
+              <Check className="h-4 w-4" strokeWidth={2.4} />
+            )}
+            Сохранить пароль
+          </PrimaryButton>
         </div>
       </div>
     </div>

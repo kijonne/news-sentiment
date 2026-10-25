@@ -1,79 +1,67 @@
-import { useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { clsx } from 'clsx'
 
-const periods = [
-  { key: 'today', label: 'Сегодня' },
+const PERIODS = [
   { key: '7d', label: '7 дней' },
   { key: '30d', label: '30 дней' },
+  { key: '90d', label: '90 дней' },
   { key: 'custom', label: 'Свой период' },
 ]
 
-export default function PeriodSelector({ period, onChange }) {
-  const [showCustom, setShowCustom] = useState(false)
-
-  const handleSelect = (key) => {
-    if (key === 'custom') {
-      setShowCustom(true)
-      onChange(key)
-    } else {
-      setShowCustom(false)
-      onChange(key)
-    }
-  }
+/**
+ * Переключатель периода аналитики (Figma: сегмент 7/30/90 дней + «Свой период»).
+ * Значение периода хранится на странице, компонент только отображает и меняет его.
+ */
+export default function PeriodSelector({ period, onChange, customRange, onCustomRangeChange }) {
+  const today = new Date().toISOString().split('T')[0]
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1.5">
-        {periods.map(({ key, label }) => (
+    <div className="flex flex-col gap-3">
+      <div
+        role="tablist"
+        aria-label="Период анализа"
+        className="inline-flex w-fit items-center gap-1 rounded-2xl bg-[var(--mood-surface-2)] p-1"
+      >
+        {PERIODS.map(({ key, label }) => (
           <button
             key={key}
             type="button"
-            onClick={() => handleSelect(key)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors border ${
+            role="tab"
+            aria-selected={period === key}
+            onClick={() => onChange(key)}
+            className={clsx(
+              'rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition-colors',
               period === key
-                ? 'bg-primary text-white border-primary'
-                : 'bg-white dark:bg-[#111C2E] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#24344D] hover:border-slate-300 dark:hover:border-slate-600'
-            }`}
+                ? 'bg-[var(--mood-accent-soft)] font-semibold text-[var(--text-primary)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+            )}
           >
             {label}
           </button>
         ))}
       </div>
-      {showCustom && (
-        <div className="flex items-center gap-2 animate-fade-in">
+
+      {period === 'custom' && (
+        <div className="flex flex-wrap items-center gap-2 animate-fade-in">
           <input
             type="date"
-            className="input h-9 px-3 text-xs"
-            onChange={(e) => {
-              const from = e.target.value
-              const to = new Date().toISOString().split('T')[0]
-              onChange('custom', { from, to: to })
-            }}
-            aria-label="Начальная дата"
+            aria-label="Начало периода"
+            value={customRange?.from ?? ''}
+            max={customRange?.to ?? today}
+            onChange={(event) => onCustomRangeChange({ ...customRange, from: event.target.value })}
+            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--mood-surface-3)] px-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)]"
           />
-          <span className="text-xs text-slate-400">—</span>
+          <span className="text-xs text-[var(--text-muted)]">—</span>
           <input
             type="date"
-            className="input h-9 px-3 text-xs"
-            defaultValue={new Date().toISOString().split('T')[0]}
-            onChange={(e) => {
-              const to = e.target.value
-              onChange('custom', { from: '', to })
-            }}
-            aria-label="Конечная дата"
+            aria-label="Конец периода"
+            value={customRange?.to ?? ''}
+            min={customRange?.from ?? undefined}
+            max={today}
+            onChange={(event) => onCustomRangeChange({ ...customRange, to: event.target.value })}
+            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--mood-surface-3)] px-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)]"
           />
         </div>
       )}
-      <div className="flex items-center gap-2 text-xs text-slate-400">
-        <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-        </span>
-        Данные обновлены {new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
-        <button type="button" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors" aria-label="Обновить">
-          <RefreshCw className="h-3.5 w-3.5" />
-        </button>
-      </div>
     </div>
   )
 }

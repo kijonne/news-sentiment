@@ -78,8 +78,8 @@ async def get_current_active_user(
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(get_db)]):
     try:
-        email_lower = user_data.email.lower()
-        result = await db.execute(select(User).where(User.email.ilike(email_lower)))
+        email_lower = user_data.email.strip().lower()
+        result = await db.execute(select(User).where(User.email == email_lower))
         if result.scalar_one_or_none():
             raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -110,7 +110,7 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
         hashed_password = get_password_hash(user_data.password)
         now = datetime.utcnow()
         user = User(
-            email=user_data.email.lower(),
+            email=email_lower,
             hashed_password=hashed_password,
             full_name=user_data.full_name,
             privacy_policy_accepted=True,
@@ -154,7 +154,8 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     try:
-        result = await db.execute(select(User).where(User.email.ilike(form_data.username)))
+        email = form_data.username.strip().lower()
+        result = await db.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
 
         if not user or not verify_password(form_data.password, user.hashed_password):
