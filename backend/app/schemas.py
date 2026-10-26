@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from app.models import SentimentLabel, PostStatus
+from app.models import SentimentLabel, PostStatus, MarketCategory
 
 
 class CommunityPostBase(BaseModel):
@@ -416,3 +416,48 @@ class TelegramConsentUpdate(BaseModel):
 
 class ConsentWithdrawRequest(BaseModel):
     consent_type: str = Field(..., pattern=r"^[a-z_]+$")
+
+class MarketObservationItem(BaseModel):
+    observed_at: datetime
+    value: float
+    fetched_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MarketIndicatorItem(BaseModel):
+    symbol: str
+    display_name: str
+    category: MarketCategory
+    unit: Optional[str] = None
+    currency: Optional[str] = None
+    latest_value: Optional[float] = None
+    latest_observed_at: Optional[datetime] = None
+    fetched_at: Optional[datetime] = None
+    change_abs: Optional[float] = None
+    change_pct: Optional[float] = None
+    source_name: str
+    source_url: Optional[str] = None
+    is_official: bool = True
+    is_available: bool = True
+    error_message: Optional[str] = None
+    history: list[MarketObservationItem] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MarketOverviewResponse(BaseModel):
+    items: list[MarketIndicatorItem]
+    updated_at: datetime
+
+
+class MarketHistoryResponse(BaseModel):
+    symbol: str
+    display_name: str
+    category: MarketCategory
+    unit: Optional[str] = None
+    currency: Optional[str] = None
+    source_name: str
+    source_url: Optional[str] = None
+    observations: list[MarketObservationItem]
+    period: str

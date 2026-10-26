@@ -445,3 +445,54 @@ export function useScraperStatus() {
 
   return { data, loading, triggerScraper, refetch: fetchStatus }
 }
+
+export function useMarketOverview(period = '30d') {
+  const [data, setData] = useState({ items: [], updated_at: null })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchOverview = useCallback(async () => {
+    try {
+      setLoading(true)
+      const response = await api.get(`/market/overview?period=${encodeURIComponent(period)}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [period])
+
+  useEffect(() => {
+    fetchOverview()
+  }, [fetchOverview])
+
+  return { data, loading, error, refetch: fetchOverview }
+}
+
+export function useMarketHistory(symbol, period = '30d') {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const fetchHistory = useCallback(async () => {
+    if (!symbol) return
+    try {
+      setLoading(true)
+      const response = await api.get(`/market/history?symbol=${encodeURIComponent(symbol)}&period=${encodeURIComponent(period)}`)
+      setData(response.data)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [symbol, period])
+
+  useEffect(() => {
+    fetchHistory()
+  }, [fetchHistory])
+
+  return { data, loading, error, refetch: fetchHistory }
+}

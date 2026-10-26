@@ -49,7 +49,15 @@ class Settings(BaseSettings):
     CONSENT_PRIVACY_POLICY_VERSION: str = "1.0"
     CONSENT_TERMS_VERSION: str = "1.0"
 
+    EIA_API_KEY: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+    EIA_API_KEY: str = Field(
+        default="",
+        description="EIA Open Data API key",
+    )
+
+    EIA_API_KEY: str = ""

@@ -3,6 +3,7 @@ from enum import Enum as PyEnum
 from sqlalchemy import (
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -217,4 +218,65 @@ class CommunityPost(Base):
     author: Mapped["User"] = relationship(lazy="selectin")
     __table_args__ = (
         Index("ix_community_posts_status_published", "status", "published_at"),
+    )
+
+
+class MarketCategory(str, PyEnum):
+    CURRENCY = "currency"
+    COMMODITY = "commodity"
+    INDEX = "index"
+
+
+class MarketIndicator(Base):
+    __tablename__ = "market_indicators"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    symbol: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    category: Mapped[MarketCategory] = mapped_column(
+        Enum(MarketCategory, name="market_category", create_constraint=True),
+        nullable=False,
+        index=True,
+    )
+    unit: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    source_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    observations: Mapped[list["MarketObservation"]] = relationship(
+        back_populates="indicator", lazy="selectin", cascade="all, delete-orphan"
+    )
+
+
+class MarketObservation(Base):
+    __tablename__ = "market_observations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    indicator_id: Mapped[int] = mapped_column(
+        ForeignKey("market_indicators.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    value: Mapped[float] = mapped_column(nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    source_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    is_official: Mapped[bool] = mapped_column(default=True, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    indicator: Mapped["MarketIndicator"] = relationship(back_populates="observations", lazy="selectin")
+
+    __table_args__ = (
+        Index("ix_market_obs_indicator_observed", "indicator_id", "observed_at"),
     )

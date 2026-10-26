@@ -8,7 +8,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 from app.config import get_settings
-from app.api import auth, analytics, profile, privacy, sources, community
+from app.api import auth, analytics, profile, privacy, sources, community, market
 from app.database import init_db, close_db, AsyncSessionLocal
 from app.services.scraper import scraper_service, seed_initial_sources
 from app.services.parsers import parse_all_sources
@@ -116,6 +116,7 @@ app.include_router(profile.router)
 app.include_router(privacy.router, prefix="/api")
 app.include_router(sources.router, prefix="/api")
 app.include_router(community.router, prefix="/api")
+app.include_router(market.router, prefix="/api")
 
 uploads_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
 app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")

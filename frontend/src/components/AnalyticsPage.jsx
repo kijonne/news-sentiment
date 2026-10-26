@@ -9,6 +9,7 @@ import SentimentTrendCard from './SentimentTrendCard'
 import SourceComparisonCard from './SourceComparisonCard'
 import TopTopicsCard from './TopTopicsCard'
 import WordCloudCard from './WordCloudCard'
+import MarketIndicatorsSection from './MarketIndicatorsSection'
 import {
   getDaysFromPeriod,
   useAnalyticsArticles,
@@ -348,6 +349,8 @@ export default function AnalyticsPage({ activeItem, onSetActiveItem }) {
           loading={articles.loading && !heatmapCells.length}
         />
       </div>
+
+      <MarketIndicatorsSection />
 
       <p className="text-center text-[11px] text-[var(--text-muted)]">
         Данные обновлены {new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} ·
