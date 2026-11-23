@@ -12,9 +12,14 @@ from app.api import auth, analytics, profile, privacy, sources, community, marke
 from app.database import init_db, close_db, AsyncSessionLocal
 from app.services.scraper import scraper_service, seed_initial_sources
 from app.services.parsers import parse_all_sources
+from app.services import cbr_service as cbr_service_module
 from app.websocket import manager
 
 settings = get_settings()
+
+# Configure the CBR service from settings (URLs can be overridden via env).
+cbr_service_module.cbr_service.DAILY_URL = settings.CBR_DAILY_URL
+cbr_service_module.cbr_service.DYNAMIC_URL = settings.CBR_DYNAMIC_URL
 
 logging.basicConfig(
     level=logging.INFO if not settings.DEBUG else logging.DEBUG,
