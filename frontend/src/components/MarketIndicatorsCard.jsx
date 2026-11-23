@@ -73,6 +73,10 @@ export default function MarketIndicatorsCard({ item, period }) {
             {item?.source_name}
             {item?.is_official === false ? ' · рыночная котировка' : ' · официальный курс/показатель'}
           </p>
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            Источник: Банк России
+            {item?.source_url ? ` · {item.source_url}` : ''}
+          </p>
         </div>
         {item?.latest_value !== null && item?.latest_value !== undefined ? (
           <div className="text-right">
