@@ -18,3 +18,7 @@ email-validator
 requests
 transformers
 sacremoses
+torch
+datasets
+scikit-learn
+accelerate

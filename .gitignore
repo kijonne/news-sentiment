@@ -74,3 +74,6 @@ data/processed/*
 !data/processed/.gitkeep
 data/reports/*
 !data/reports/.gitkeep
+
+# Fine-tuned model weights and training checkpoints (large binaries)
+models/

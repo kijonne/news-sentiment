@@ -9,15 +9,46 @@ _rubert_pipeline = None
 _SUPPORTED_LANGUAGES = {"ru", "rus", "russian"}
 
 
+_finetuned_pipeline = None
+_finetuned_failed = False
+
+def _classifier_name():
+    try:
+        from app.config import get_settings
+        return (get_settings().SENTIMENT_CLASSIFIER or "existing").lower()
+    except Exception:
+        return "existing"
+
+def _model_dir():
+    try:
+        from app.config import get_settings
+        return get_settings().SENTIMENT_MODEL_DIR
+    except Exception:
+        return "models/rubert-news-sentiment"
+
+def _max_length():
+    try:
+        from app.config import get_settings
+        return get_settings().SENTIMENT_MAX_LENGTH
+    except Exception:
+        return 256
+
 def _get_rubert_pipeline():
-    """Возвращает кэшированный pipeline для модели rubert-tiny2."""
-    global _rubert_pipeline
+    """Возвращает кэшированный pipeline (existing или fine-tuned с fallback)."""
+    global _rubert_pipeline, _finetuned_pipeline, _finetuned_failed
+    if _classifier_name() == "finetuned" and not _finetuned_failed:
+        if _finetuned_pipeline is None:
+            try:
+                from transformers import pipeline
+                _finetuned_pipeline = pipeline("text-classification", model=_model_dir())
+            except Exception as e:
+                logger.warning(f"Fine-tuned model unavailable, falling back: {e}")
+                _finetuned_failed = True
+        if _finetuned_pipeline is not None:
+            return _finetuned_pipeline
     if _rubert_pipeline is None:
         from transformers import pipeline
-        _rubert_pipeline = pipeline(
-            "text-classification",
-            model="seara/rubert-tiny2-russian-sentiment",
-        )
+        _rubert_pipeline = pipeline("text-classification", model="seara/rubert-tiny2-russian-sentiment")
     return _rubert_pipeline
 
 
