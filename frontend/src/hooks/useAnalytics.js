@@ -285,7 +285,7 @@ export function useAnalyticsWordCloud(period = '30d', customRange = null) {
     try {
       setLoading(true)
       const days = getDaysFromPeriod(period, customRange)
-      const response = await api.get(`/analytics/keywords?limit=30`)
+      const response = await api.get(`/analytics/keywords?limit=30&days=${days}`)
       setData(response.data)
       setError(null)
     } catch (err) {

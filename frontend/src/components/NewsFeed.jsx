@@ -60,23 +60,6 @@ const SENTIMENT_TEXT = {
   neutral: 'text-[var(--chart-neutral)]',
 }
 
-const sortArticles = (items, sort) => {
-  const sorted = [...items]
-  const byPublished = (a, b) =>
-    (getPublishedDate(b)?.getTime() ?? 0) - (getPublishedDate(a)?.getTime() ?? 0)
-
-  if (sort === 'oldest') {
-    return sorted.sort((a, b) => -byPublished(a, b))
-  }
-  if (sort === 'positive') {
-    return sorted.sort((a, b) => getScore(b) - getScore(a))
-  }
-  if (sort === 'negative') {
-    return sorted.sort((a, b) => getScore(a) - getScore(b))
-  }
-  return sorted.sort(byPublished)
-}
-
 const NewsCard = ({ article }) => {
   const source = getSourceName(article)
   const score = getScore(article)
@@ -235,10 +218,7 @@ export default function NewsFeed({
   onPageChange = () => {},
 }) {
   const [openPanel, setOpenPanel] = useState(null)
-  const items = useMemo(
-    () => sortArticles(Array.isArray(articles) ? articles : [], sort),
-    [articles, sort],
-  )
+  const items = Array.isArray(articles) ? articles : []
 
   const hasFilters = Boolean(filters?.sentiment || filters?.sourceId)
   const rangeStart = total > 0 ? (page - 1) * pageSize + 1 : 0

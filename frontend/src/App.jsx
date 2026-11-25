@@ -79,8 +79,6 @@ function AppContent({ initialItem = 'Главная' }) {
 
   const registrationDate = formatRegistrationDate()
   const [articles, setArticles] = useState([])
-  const [trendData, setTrendData] = useState([])
-  const [sourceData, setSourceData] = useState([])
   const [words, setWords] = useState([])
   const [topSources, setTopSources] = useState([])
   const [loading, setLoading] = useState(true)
@@ -95,6 +93,11 @@ function AppContent({ initialItem = 'Главная' }) {
   const [totalPages, setTotalPages] = useState(0)
   const [totalCount, setTotalCount] = useState(0)
   const PAGE_SIZE = 25
+
+  // Filters state
+  const [filters, setFilters] = useState({ sentiment: '', sourceId: '' })
+  const [sort, setSort] = useState('newest')
+
   const requestRef = useRef(0)
   const { data: sourcesSummary, loading: sourcesSummaryLoading } = useSourceSummary()
   const { data: sentimentStats, loading: statsLoading } = useSentimentStats(7)
@@ -139,7 +142,7 @@ function AppContent({ initialItem = 'Главная' }) {
     setSearchResults([])
   }
 
-  const loadData = useCallback(async (pageNum = 1) => {
+  const loadData = useCallback(async (pageNum = 1, currentFilters = filters, currentSort = sort) => {
     const requestId = requestRef.current + 1
     requestRef.current = requestId
     setError(null)
@@ -158,18 +161,26 @@ function AppContent({ initialItem = 'Главная' }) {
     }, 15000)
 
     try {
+      const params = new URLSearchParams({
+        page_size: String(PAGE_SIZE),
+        page: String(pageNum),
+        days: '7',
+      })
+      if (currentFilters.sentiment) params.append('sentiment_label', currentFilters.sentiment)
+      if (currentFilters.sourceId) params.append('source_id', currentFilters.sourceId)
+      if (currentSort && currentSort !== 'newest') params.append('sort', currentSort)
+
       const requests = [
-        { name: 'новости', request: api.get(`/analytics/articles?page_size=25&page=${pageNum}`, { timeout: 8000 }) },
-        { name: 'тренд', request: api.get('/analytics/trend?days=7&interval=day', { timeout: 8000 }) },
-        { name: 'источники', request: api.get('/analytics/by-source?days=7&limit=20', { timeout: 8000 }) },
-        { name: 'ключевые слова', request: api.get('/analytics/keywords?limit=10', { timeout: 8000 }) },
+        { name: 'новости', request: api.get(`/analytics/articles?${params.toString()}`, { timeout: 8000 }) },
+        { name: 'источники', request: api.get('/sources/stats?days=7', { timeout: 8000 }) },
+        { name: 'ключевые слова', request: api.get('/analytics/keywords?limit=10&days=7', { timeout: 8000 }) },
       ]
       const results = await Promise.allSettled(requests.map(({ request }) => request))
 
       if (requestRef.current !== requestId) return
 
       const failed = []
-      const [articlesRes, trendRes, sourceRes, wordsRes] = results
+      const [articlesRes, sourceRes, wordsRes] = results
 
       if (articlesRes.status === 'fulfilled') {
         const payload = articlesRes.value.data || {}
@@ -186,32 +197,21 @@ function AppContent({ initialItem = 'Главная' }) {
         if (pageNum === 1) setArticles([])
       }
 
-      if (trendRes.status === 'fulfilled') {
-        setTrendData(safeArray(trendRes.value.data))
-      } else {
-        failed.push('тренд')
-        setTrendData([])
-      }
-
       if (sourceRes.status === 'fulfilled') {
         const rawSources = safeArray(sourceRes.value.data)
-        setSourceData(
-          rawSources
-            .map((source) => ({
-              name: source?.source_name || source?.sourceName || 'Unknown',
-              value: Number(source?.avg_score ?? 0),
-            }))
-            .filter((source) => source.value !== 0),
-        )
         setTopSources(
-          rawSources.map((source) => ({
-            name: source?.source_name || source?.sourceName || 'Unknown',
-            count: Number(source?.total_articles || source?.total || 0),
-          })),
+          rawSources
+            .filter((source) => Number(source?.articles) > 0)
+            .slice(0, 5)
+            .map((source) => ({
+              source_id: source?.source_id ?? source?.id,
+              name: source?.name || source?.source_name || 'Unknown',
+              articles: Number(source?.articles) || 0,
+              trend: source?.trend ?? null,
+            })),
         )
       } else {
         failed.push('источники')
-        setSourceData([])
         setTopSources([])
       }
 
@@ -241,23 +241,35 @@ function AppContent({ initialItem = 'Главная' }) {
   const loadMore = useCallback(() => {
     const nextPage = page + 1
     setPage(nextPage)
-    loadData(nextPage)
-  }, [page, loadData])
+    loadData(nextPage, filters, sort)
+  }, [page, filters, sort, loadData])
 
   useEffect(() => {
     if (!user) return undefined
 
     setPage(1)
-    loadData(1)
+    loadData(1, filters, sort)
     const interval = setInterval(() => {
       setPage(1)
-      loadData(1)
+      loadData(1, filters, sort)
     }, 60000)
     return () => {
       requestRef.current += 1
       clearInterval(interval)
     }
-  }, [user, loadData])
+  }, [user, loadData, filters, sort])
+
+  const handleFiltersChange = useCallback((newFilters) => {
+    setFilters(newFilters)
+    setPage(1)
+    loadData(1, newFilters, sort)
+  }, [sort, loadData])
+
+  const handleSortChange = useCallback((newSort) => {
+    setSort(newSort)
+    setPage(1)
+    loadData(1, filters, newSort)
+  }, [filters, loadData])
 
   const ErrorDisplay = ({ message }) => (
     <div className="flex min-h-[300px] items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8">
@@ -266,7 +278,7 @@ function AppContent({ initialItem = 'Главная' }) {
         <h3 className="mt-4 text-lg font-semibold text-red-800">Ошибка загрузки данных</h3>
         <p className="mt-2 text-sm text-red-600">{message || 'Не удалось подключиться к API'}</p>
         <button
-          onClick={() => loadData(1)}
+          onClick={() => loadData(1, filters, sort)}
           className="mt-4 btn-primary"
         >
           Попробовать снова
@@ -372,6 +384,11 @@ function AppContent({ initialItem = 'Главная' }) {
                   totalPages={totalPages}
                   loading={loading}
                   sources={sourcesData}
+                  filters={filters}
+                  onFiltersChange={handleFiltersChange}
+                  sort={sort}
+                  onSortChange={handleSortChange}
+                  onPageChange={setPage}
                 />
                 {loadingMore && (
                   <div className="flex items-center justify-center gap-2 py-4">

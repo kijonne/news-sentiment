@@ -57,9 +57,7 @@ const getIndexState = (index) => {
 }
 
 const SentimentIndexCard = ({ stats, days, loading }) => {
-  const positivePercentage = stats?.positive_percentage ?? 0
-  const negativePercentage = stats?.negative_percentage ?? 0
-  const index = positivePercentage - negativePercentage
+  const index = (stats?.average_score ?? 0) * 100
   const state = getIndexState(index)
   const isPositive = index >= 0
   const markerPosition = `${Math.min(Math.max(50 + index / 2, 0), 100)}%`
@@ -109,8 +107,10 @@ const SentimentIndexCard = ({ stats, days, loading }) => {
 
       <p className="mt-4 text-sm leading-6 text-[var(--text-muted)]">
         {isPositive
-          ? `Позитивных публикаций на ${formatDecimal(index)} п.п. больше, чем негативных.`
-          : `Негативных публикаций на ${formatDecimal(Math.abs(index))} п.п. больше, чем позитивных.`}
+          ? `Средний тон публикаций положительный: ${formatDecimal(index)} из +100.`
+          : index < 0
+            ? `Средний тон публикаций отрицательный: ${formatDecimal(index)} из −100.`
+            : 'Средний тон публикаций нейтральный.'}
       </p>
 
       <div className="mt-auto pt-8">

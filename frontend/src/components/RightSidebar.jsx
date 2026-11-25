@@ -145,31 +145,6 @@ export default function RightSidebar({
           Все источники
         </button>
       </section>
-
-      <section className="rounded-2xl border border-[var(--primary-border)] bg-[var(--brand-bright)]/10 p-5">
-        <div className="flex items-center gap-2">
-          <Send className="h-4 w-4 text-[var(--brand-bright)]" strokeWidth={2.2} />
-          <h3 className="text-sm font-bold text-[var(--text-primary)]">Важно — в Telegram</h3>
-          <span className="rounded-full border border-[var(--primary-border)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--brand-bright)]">
-            Beta
-          </span>
-        </div>
-        <p className="mt-2.5 text-xs leading-5 text-[var(--text-secondary)]">
-          Получайте сводку настроений и уведомления по своим темам.
-        </p>
-        <button
-          type="button"
-          onClick={onOpenTelegram}
-          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-bright)] transition-colors hover:text-[var(--text-primary)]"
-        >
-          Настроить уведомления
-          <span aria-hidden="true">→</span>
-        </button>
-      </section>
-
-      <p className="px-1 text-[10px] leading-4 text-[var(--text-muted)]">
-        MoodNews · AI анализ, не инвестиционная рекомендация
-      </p>
     </div>
   )
 }

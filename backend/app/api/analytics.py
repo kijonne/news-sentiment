@@ -245,6 +245,7 @@ async def get_articles(
     sentiment_label: SentimentLabel | None = Query(default=None),
     days: int = Query(default=30, ge=1, le=365),
     search: str | None = Query(default=None, max_length=200),
+    sort: str = Query(default="newest", pattern="^(newest|oldest|positive|negative)$"),
 ):
     since = datetime.utcnow() - timedelta(days=days)
 
@@ -264,7 +265,15 @@ async def get_articles(
         base_query = base_query.where(Article.title.ilike(search_term))
         count_query = count_query.where(Article.title.ilike(search_term))
 
-    base_query = base_query.order_by(Article.published_at.desc())
+    if sort == "oldest":
+        base_query = base_query.order_by(Article.published_at.asc())
+    elif sort == "positive":
+        base_query = base_query.order_by(Article.sentiment_score.desc().nullslast())
+    elif sort == "negative":
+        base_query = base_query.order_by(Article.sentiment_score.asc().nullslast())
+    else:
+        base_query = base_query.order_by(Article.published_at.desc())
+
     base_query = base_query.offset((page - 1) * page_size).limit(page_size)
 
     total_result = await db.execute(count_query)
@@ -325,9 +334,12 @@ STOP_WORDS = {
 async def get_keywords(
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: int = Query(default=20, ge=1, le=100),
+    days: int = Query(default=30, ge=1, le=365),
 ):
+    since = datetime.utcnow() - timedelta(days=days)
     result = await db.execute(
         select(Article.title, Article.content)
+        .where(Article.published_at >= since)
         .order_by(Article.published_at.desc())
         .limit(200)
     )

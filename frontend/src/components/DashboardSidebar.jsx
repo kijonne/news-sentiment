@@ -101,7 +101,7 @@ export default function DashboardSidebar({
   const activeSources = sourcesSummary?.active_sources ?? 0
 
   return (
-    <div className="flex h-full flex-col bg-[var(--bg-sidebar)]">
+    <div className="flex h-full flex-col w-72 shrink-0 bg-[var(--bg-sidebar)]">
       <div className="flex items-center justify-between px-5 pb-6 pt-6">
         <BrandLogo />
         {onClose ? (
@@ -147,48 +147,6 @@ export default function DashboardSidebar({
           ))}
         </div>
       </nav>
-
-      <div className="px-3 pb-3">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--brand-bright)]" strokeWidth={2.4} />
-              Источники подключены
-            </span>
-            <span className="rounded-full border border-[var(--primary-border)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--brand-bright)]">
-              Beta
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-[var(--text-muted)]">
-            {formatNumber(activeSources)} из {formatNumber(totalSources)} источников активны
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('Источники')}
-            className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-bright)] transition-colors hover:text-[var(--text-primary)]"
-          >
-            Расширить возможности
-            <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.4} />
-          </button>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={onOpenProfile}
-        className="flex items-center gap-3 border-t border-[var(--border)] px-4 py-4 text-left transition-colors hover:bg-[var(--bg-card-active)]"
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-xs font-bold text-white">
-          {initials}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-[var(--text-primary)]">
-            {user?.name || 'Алексей Ким'}
-          </span>
-          <span className="block truncate text-xs text-[var(--text-muted)]">Личный кабинет</span>
-        </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={2.2} />
-      </button>
     </div>
   )
 }
