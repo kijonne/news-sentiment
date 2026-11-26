@@ -30,39 +30,18 @@ const MONITORING_ITEMS = [
 
 function BrandLogo() {
   return (
-    <div className="flex items-center gap-2.5">
-      <svg width="44" height="44" viewBox="0 0 600 268" aria-hidden="true" className="shrink-0">
-        <defs>
-          <linearGradient id="sidebarBrand" gradientUnits="userSpaceOnUse" x1="35" y1="0" x2="460" y2="0">
-            <stop offset="0" stopColor="#5BE7FF" />
-            <stop offset=".48" stopColor="#4F72FF" />
-            <stop offset="1" stopColor="#A855F7" />
-          </linearGradient>
-        </defs>
-        <g transform="translate(28, 18)">
-          <path d="M48 18h92l25 25v108H48z" fill="#0B1220" stroke="url(#sidebarBrand)" strokeWidth="6" strokeLinejoin="round" />
-          <path d="M140 18v27h25" fill="none" stroke="url(#sidebarBrand)" strokeWidth="6" />
-          <rect x="67" y="52" width="34" height="18" rx="4" fill="#718AC7" />
-          <rect x="109" y="52" width="38" height="7" rx="3.5" fill="#718AC7" />
-          <rect x="109" y="65" width="31" height="7" rx="3.5" fill="#52699F" />
-          <rect x="67" y="86" width="80" height="7" rx="3.5" fill="#52699F" />
-          <rect x="67" y="99" width="64" height="7" rx="3.5" fill="#52699F" />
-          <path d="M35 108 L105 161 L175 108 L175 185 L145 164 L105 193 L65 164 L35 185 Z" fill="url(#sidebarBrand)" />
-        </g>
-      </svg>
-      <span
-        className="text-[24px] font-bold leading-none tracking-tight"
-        style={{
-          backgroundImage: 'var(--brand-gradient)',
-          WebkitBackgroundClip: 'text',
-          backgroundClip: 'text',
-          color: 'transparent',
-        }}
-      >
-        Mood
-        <span className="text-[var(--text-primary)]">News</span>
-      </span>
-    </div>
+    <span
+      className="text-[26px] font-bold leading-none tracking-tight"
+      style={{
+        backgroundImage: 'var(--brand-gradient)',
+        WebkitBackgroundClip: 'text',
+        backgroundClip: 'text',
+        color: 'transparent',
+      }}
+    >
+      Mood
+      <span className="text-[var(--text-primary)]">News</span>
+    </span>
   )
 }
 

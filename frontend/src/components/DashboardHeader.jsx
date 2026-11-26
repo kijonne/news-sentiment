@@ -108,11 +108,7 @@ export default function DashboardHeader({
           ))}
         </nav>
 
-        <div className="relative min-w-0 flex-1 md:max-w-md lg:max-w-xl">
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
-            strokeWidth={2.2}
-          />
+        <div className="flex items-center gap-1.5 rounded-md border border-[#292933] bg-[#181820] px-2.5 py-[6px] min-w-0 flex-1 md:max-w-md lg:max-w-xl">
           <label htmlFor="news-search" className="sr-only">
             Поиск новостей, тем, источников
           </label>
@@ -125,7 +121,7 @@ export default function DashboardHeader({
               if (event.key === 'Enter') onSearch()
             }}
             placeholder="Поиск новостей, тем, источников"
-            className="h-10 w-full rounded-xl border border-transparent bg-[var(--input-bg)] pl-10 pr-10 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-placeholder)] focus:border-[var(--primary-border)] focus:ring-2 focus:ring-[var(--brand-bright)]/20"
+            className="w-full bg-transparent text-[13px] text-[#F2F0F5] placeholder:text-[#727285] outline-none"
           />
           {searchQuery ? (
             <button
@@ -135,18 +131,18 @@ export default function DashboardHeader({
                 onSearch()
               }}
               aria-label="Очистить поиск"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+              className="text-[#A0A0B1] transition-colors hover:text-[#F2F0F5]"
             >
-              <Search className="h-4 w-4" strokeWidth={2.2} />
+              <Search className="h-[14px] w-[14px]" />
             </button>
           ) : (
             <button
               type="button"
               onClick={onSearch}
               aria-label="Искать"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+              className="text-[#A0A0B1] transition-colors hover:text-[#F2F0F5]"
             >
-              <Search className="h-4 w-4" strokeWidth={2.2} />
+              <Search className="h-[14px] w-[14px]" />
             </button>
           )}
         </div>

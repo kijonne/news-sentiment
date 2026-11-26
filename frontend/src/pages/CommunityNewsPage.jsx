@@ -258,13 +258,13 @@ export default function CommunityNewsPage() {
             </button>
           ))}
         </div>
-        <form onSubmit={handleSearch} className="flex items-center gap-2 rounded-md border border-[#292933] bg-[#181820] px-3 py-[9px]">
-          <Search className="h-[15px] w-[15px] text-[#A0A0B1]" />
+        <form onSubmit={handleSearch} className="flex items-center gap-1.5 rounded-md border border-[#292933] bg-[#181820] px-2.5 py-[6px]">
+          <Search className="h-[14px] w-[14px] text-[#A0A0B1]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Поиск по сообществу"
-            className="w-full bg-transparent text-[11px] text-[#F2F0F5] placeholder:text-[#727285] outline-none lg:w-[260px]"
+            className="w-full bg-transparent text-[13px] text-[#F2F0F5] placeholder:text-[#727285] outline-none lg:w-[260px]"
           />
         </form>
       </div>
