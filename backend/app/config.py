@@ -19,11 +19,6 @@ class Settings(BaseSettings):
         description="Async PostgreSQL connection string",
     )
 
-    REDIS_URL: str = Field(
-        default="redis://localhost:6379/0",
-        description="Redis connection string for caching",
-    )
-
     SECRET_KEY: str = Field(
         default="your-super-secret-key-change-in-production",
         description="Secret key for JWT token signing",
@@ -38,15 +33,6 @@ class Settings(BaseSettings):
     SENTIMENT_MODEL_DIR: str = Field(default="models/rubert-news-sentiment", description="local model dir")
     SENTIMENT_DEVICE: str = Field(default="auto", description="auto/cpu/cuda")
     SENTIMENT_MAX_LENGTH: int = Field(default=256, description="max tokens")
-
-    TELEGRAM_BOT_TOKEN: str = Field(
-        default="",
-        description="Telegram bot token for anomaly notifications",
-    )
-    TELEGRAM_CHAT_ID: str = Field(
-        default="",
-        description="Telegram chat ID for notifications",
-    )
 
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174"]
 

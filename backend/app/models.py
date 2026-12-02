@@ -9,7 +9,11 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    Numeric,
+    Boolean,
     func,
+    CheckConstraint,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
@@ -17,15 +21,37 @@ from app.database import Base
 
 class SentimentLabel(str, PyEnum):
     POSITIVE = "positive"
-    NEGATIVE = "negative"
     NEUTRAL = "neutral"
+    NEGATIVE = "negative"
 
 
-class UserRole(str, PyEnum):
-    ADMIN = "admin"
-    ANALYST = "analyst"
-    EDITOR = "editor"
-    USER = "user"
+class UserArticleType(str, PyEnum):
+    ARTICLE = "article"
+    REVIEW = "review"
+    CRITIQUE = "critique"
+
+
+class UserArticleStatus(str, PyEnum):
+    DRAFT = "draft"
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class ComplaintStatus(str, PyEnum):
+    NEW = "new"
+    IN_REVIEW = "in_review"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
+class Role(Base):
+    __tablename__ = "roles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+
+    users: Mapped[list["User"]] = relationship(back_populates="role", lazy="selectin")
 
 
 class User(Base):
@@ -36,9 +62,20 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    role: Mapped[str] = mapped_column(String(50), default="analyst", nullable=False)
+    
+    role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="RESTRICT"), nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
-    is_superuser: Mapped[bool] = mapped_column(default=False, nullable=False)
+    
+    privacy_policy_accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
+    privacy_policy_version: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    privacy_policy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    terms_accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
+    terms_version: Mapped[str] = mapped_column(String(20), default="", nullable=False)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -46,22 +83,15 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    privacy_policy_accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
-    privacy_policy_version: Mapped[str] = mapped_column(String(20), default="", nullable=False)
-    privacy_policy_accepted_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    terms_accepted: Mapped[bool] = mapped_column(default=False, nullable=False)
-    terms_version: Mapped[str] = mapped_column(String(20), default="", nullable=False)
-    terms_accepted_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    telegram_notifications_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
-
+    role: Mapped["Role"] = relationship(back_populates="users", lazy="selectin")
     articles: Mapped[list["Article"]] = relationship(back_populates="author", lazy="selectin")
-    consent_logs: Mapped[list["ConsentLog"]] = relationship(
-        back_populates="user", lazy="selectin"
-    )
+    consent_logs: Mapped[list["ConsentLog"]] = relationship(back_populates="user", lazy="selectin")
+    user_articles: Mapped[list["UserArticle"]] = relationship(back_populates="author", lazy="selectin", foreign_keys="UserArticle.author_id")
+    moderated_articles: Mapped[list["UserArticle"]] = relationship(back_populates="moderator", lazy="selectin", foreign_keys="UserArticle.moderator_id")
+    comments: Mapped[list["Comment"]] = relationship(back_populates="user", lazy="selectin")
+    likes: Mapped[list["Like"]] = relationship(back_populates="user", lazy="selectin")
+    complaints: Mapped[list["Complaint"]] = relationship(back_populates="user", lazy="selectin")
+    moderated_complaints: Mapped[list["Complaint"]] = relationship(back_populates="moderator", lazy="selectin")
 
     @property
     def name(self) -> str | None:
@@ -95,10 +125,6 @@ class User(Base):
     def termsAcceptedAt(self) -> datetime | None:
         return self.terms_accepted_at
 
-    @property
-    def telegramNotificationsEnabled(self) -> bool:
-        return self.telegram_notifications_enabled
-
 
 class ConsentLog(Base):
     __tablename__ = "consent_logs"
@@ -118,8 +144,8 @@ class ConsentLog(Base):
 
     __table_args__ = (
         Index("ix_consent_logs_user", "user_id", "created_at"),
+        Index("ix_consent_logs_user_type_created", "user_id", "consent_type", "created_at"),
     )
-
 
 
 class NewsSource(Base):
@@ -129,7 +155,7 @@ class NewsSource(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     url: Mapped[str] = mapped_column(String(500), unique=True, nullable=False)
     rss_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
+    language: Mapped[str] = mapped_column(String(10), default="ru", nullable=False)
     country: Mapped[str | None] = mapped_column(String(100), nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -142,6 +168,20 @@ class NewsSource(Base):
     articles: Mapped[list["Article"]] = relationship(back_populates="source", lazy="selectin")
 
 
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    articles: Mapped[list["Article"]] = relationship(back_populates="category", lazy="selectin")
+    user_articles: Mapped[list["UserArticle"]] = relationship(back_populates="category", lazy="selectin")
+
+
 class Article(Base):
     __tablename__ = "articles"
 
@@ -151,17 +191,18 @@ class Article(Base):
     content: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    published_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, index=True
-    )
-    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    source_id: Mapped[int] = mapped_column(ForeignKey("news_sources.id"), nullable=False, index=True)
 
-    sentiment_score: Mapped[float | None] = mapped_column(nullable=True, index=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("news_sources.id", ondelete="RESTRICT"), nullable=False, index=True)
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+    sentiment_score: Mapped[float | None] = mapped_column(Numeric(5, 4), nullable=True, index=True)
     sentiment_label: Mapped[SentimentLabel | None] = mapped_column(
-        Enum(SentimentLabel, name="sentiment_label", create_constraint=True), nullable=True, index=True
+        Enum(SentimentLabel, name="sentiment_label", create_constraint=False), nullable=True, index=True
     )
-    sentiment_confidence: Mapped[float | None] = mapped_column(nullable=True)
+    sentiment_confidence: Mapped[float | None] = mapped_column(Numeric(5, 4), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -172,42 +213,49 @@ class Article(Base):
 
     author: Mapped["User"] = relationship(back_populates="articles", lazy="selectin")
     source: Mapped["NewsSource"] = relationship(back_populates="articles", lazy="selectin")
+    category: Mapped["Category"] = relationship(back_populates="articles", lazy="selectin")
+    sentiment_analyses: Mapped[list["SentimentAnalysis"]] = relationship(back_populates="article", lazy="selectin", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("ix_articles_published_sentiment", "published_at", "sentiment_label"),
         Index("ix_articles_source_published", "source_id", "published_at"),
+        CheckConstraint("sentiment_score IS NULL OR (sentiment_score >= -1 AND sentiment_score <= 1)", name="articles_sentiment_score_check"),
+        CheckConstraint("sentiment_confidence IS NULL OR (sentiment_confidence >= 0 AND sentiment_confidence <= 1)", name="articles_sentiment_confidence_check"),
     )
 
 
-class PostStatus(str, PyEnum):
-    DRAFT = "draft"
-    PENDING = "pending"
-    PUBLISHED = "published"
-    REJECTED = "rejected"
-
-
-class CommunityPost(Base):
-    __tablename__ = "community_posts"
+class UserArticle(Base):
+    __tablename__ = "user_articles"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
     title: Mapped[str] = mapped_column(String(500), nullable=False)
-    slug: Mapped[str | None] = mapped_column(String(500), nullable=True, index=True)
-    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    tags: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[PostStatus] = mapped_column(
-        Enum(PostStatus, name="post_status", create_constraint=True),
-        default=PostStatus.PENDING,
-        nullable=False,
-        index=True,
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    url: Mapped[str | None] = mapped_column(String(1000), unique=True, nullable=True)
+
+    type: Mapped[UserArticleType] = mapped_column(
+        Enum(UserArticleType, name="user_article_type", create_constraint=False), nullable=False
     )
-    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    status: Mapped[UserArticleStatus] = mapped_column(
+        Enum(UserArticleStatus, name="user_article_status", create_constraint=False), nullable=False, default=UserArticleStatus.DRAFT, index=True
+    )
+
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
+    moderator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    moderation_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    moderated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    sentiment_score: Mapped[float | None] = mapped_column(Numeric(5, 4), nullable=True)
+    sentiment_label: Mapped[SentimentLabel | None] = mapped_column(
+        Enum(SentimentLabel, name="sentiment_label", create_constraint=False), nullable=True
+    )
+    sentiment_confidence: Mapped[float | None] = mapped_column(Numeric(5, 4), nullable=True)
+
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
-    views_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    likes_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    comments_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    is_featured: Mapped[bool] = mapped_column(default=False, nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -215,35 +263,31 @@ class CommunityPost(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    author: Mapped["User"] = relationship(lazy="selectin")
+    author: Mapped["User"] = relationship(back_populates="user_articles", lazy="selectin", foreign_keys=[author_id])
+    moderator: Mapped["User | None"] = relationship(back_populates="moderated_articles", lazy="selectin", foreign_keys=[moderator_id])
+    category: Mapped["Category | None"] = relationship(back_populates="user_articles", lazy="selectin")
+    comments: Mapped[list["Comment"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
+    likes: Mapped[list["Like"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
+    complaints: Mapped[list["Complaint"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
+    sentiment_analyses: Mapped[list["SentimentAnalysis"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
+
     __table_args__ = (
-        Index("ix_community_posts_status_published", "status", "published_at"),
+        Index("ix_user_articles_status_published", "status", "published_at"),
+        CheckConstraint("sentiment_score IS NULL OR (sentiment_score >= -1 AND sentiment_score <= 1)", name="user_articles_sentiment_score_check"),
+        CheckConstraint("sentiment_confidence IS NULL OR (sentiment_confidence >= 0 AND sentiment_confidence <= 1)", name="user_articles_sentiment_confidence_check"),
     )
 
 
-class MarketCategory(str, PyEnum):
-    CURRENCY = "currency"
-    COMMODITY = "commodity"
-    INDEX = "index"
-
-
-class MarketIndicator(Base):
-    __tablename__ = "market_indicators"
+class Comment(Base):
+    __tablename__ = "comments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    symbol: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
-    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    category: Mapped[MarketCategory] = mapped_column(
-        Enum(MarketCategory, name="market_category", create_constraint=True),
-        nullable=False,
-        index=True,
-    )
-    unit: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    source_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
-    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_article_id: Mapped[int] = mapped_column(ForeignKey("user_articles.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -251,32 +295,131 @@ class MarketIndicator(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    observations: Mapped[list["MarketObservation"]] = relationship(
-        back_populates="indicator", lazy="selectin", cascade="all, delete-orphan"
-    )
+    user: Mapped["User"] = relationship(back_populates="comments", lazy="selectin")
+    user_article: Mapped["UserArticle"] = relationship(back_populates="comments", lazy="selectin")
 
 
-class MarketObservation(Base):
-    __tablename__ = "market_observations"
+class Like(Base):
+    __tablename__ = "likes"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    indicator_id: Mapped[int] = mapped_column(
-        ForeignKey("market_indicators.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    value: Mapped[float] = mapped_column(nullable=False)
-    observed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, index=True
-    )
-    fetched_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-    source_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    source_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    is_official: Mapped[bool] = mapped_column(default=True, nullable=False)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_article_id: Mapped[int] = mapped_column(ForeignKey("user_articles.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    indicator: Mapped["MarketIndicator"] = relationship(back_populates="observations", lazy="selectin")
+    user: Mapped["User"] = relationship(back_populates="likes", lazy="selectin")
+    user_article: Mapped["UserArticle"] = relationship(back_populates="likes", lazy="selectin")
 
     __table_args__ = (
-        Index("ix_market_obs_indicator_observed", "indicator_id", "observed_at"),
+        Index("ix_likes_user_article_id", "user_article_id"),
+    )
+
+
+class Complaint(Base):
+    __tablename__ = "complaints"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    article_id: Mapped[int | None] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), nullable=True)
+    user_article_id: Mapped[int | None] = mapped_column(ForeignKey("user_articles.id", ondelete="CASCADE"), nullable=True)
+
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[ComplaintStatus] = mapped_column(
+        Enum(ComplaintStatus, name="complaint_status", create_constraint=False), nullable=False, default=ComplaintStatus.NEW, index=True
+    )
+
+    moderator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    resolution: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User"] = relationship(back_populates="complaints", lazy="selectin")
+    article: Mapped["Article | None"] = relationship(lazy="selectin")
+    user_article: Mapped["UserArticle | None"] = relationship(back_populates="complaints", lazy="selectin")
+    moderator: Mapped["User | None"] = relationship(back_populates="moderated_complaints", lazy="selectin")
+
+    __table_args__ = (
+        CheckConstraint("((article_id IS NOT NULL)::int + (user_article_id IS NOT NULL)::int) = 1", name="complaints_one_target_check"),
+    )
+
+
+class ScrapingLog(Base):
+    __tablename__ = "scraping_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    source_id: Mapped[int | None] = mapped_column(ForeignKey("news_sources.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    status: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    articles_found: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    articles_created: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    source: Mapped["NewsSource | None"] = relationship(lazy="selectin")
+
+    __table_args__ = (
+        CheckConstraint("articles_found >= 0", name="scraping_logs_articles_found_check"),
+        CheckConstraint("articles_created >= 0", name="scraping_logs_articles_created_check"),
+        CheckConstraint("finished_at IS NULL OR finished_at >= started_at", name="scraping_logs_finished_at_check"),
+    )
+
+
+class CurrencyRate(Base):
+    __tablename__ = "currency_rates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    currency_code: Mapped[str] = mapped_column(String(3), nullable=False)
+    rate: Mapped[float] = mapped_column(Numeric(18, 8), nullable=False)
+    rate_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)  # stored as date
+    source: Mapped[str] = mapped_column(String(100), nullable=False, default="CBR")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("currency_code", "rate_date", name="ix_currency_rates_currency_code_rate_date"),
+        Index("ix_currency_rates_rate_date", "rate_date"),
+        CheckConstraint("rate > 0", name="currency_rates_rate_check"),
+    )
+
+
+class SentimentAnalysis(Base):
+    __tablename__ = "sentiment_analysis"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    article_id: Mapped[int | None] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), nullable=True, index=True)
+    user_article_id: Mapped[int | None] = mapped_column(ForeignKey("user_articles.id", ondelete="CASCADE"), nullable=True, index=True)
+
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    model_version: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    sentiment_score: Mapped[float] = mapped_column(Numeric(5, 4), nullable=False)
+    sentiment_label: Mapped[SentimentLabel] = mapped_column(
+        Enum(SentimentLabel, name="sentiment_label", create_constraint=False), nullable=False
+    )
+    confidence: Mapped[float | None] = mapped_column(Numeric(5, 4), nullable=True)
+
+    is_current: Mapped[bool] = mapped_column(default=True, nullable=False, index=True)
+    analyzed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+
+    article: Mapped["Article | None"] = relationship(back_populates="sentiment_analyses", lazy="selectin")
+    user_article: Mapped["UserArticle | None"] = relationship(back_populates="sentiment_analyses", lazy="selectin")
+
+    __table_args__ = (
+        CheckConstraint("((article_id IS NOT NULL)::int + (user_article_id IS NOT NULL)::int) = 1", name="sentiment_analysis_one_target_check"),
+        CheckConstraint("sentiment_score >= -1 AND sentiment_score <= 1", name="sentiment_analysis_score_check"),
+        CheckConstraint("confidence IS NULL OR (confidence >= 0 AND confidence <= 1)", name="sentiment_analysis_confidence_check"),
     )

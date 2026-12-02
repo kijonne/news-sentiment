@@ -2,14 +2,13 @@ import os
 import uuid
 from datetime import datetime
 from typing import Annotated
-import fastapi
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.models import User, UserRole
+from app.models import User, Role
 from app.schemas import ProfileResponse, ProfileUpdate
 from app.api.auth import get_current_active_user
 
@@ -27,19 +26,34 @@ def get_avatar_path(filename: str) -> str:
     return os.path.join(UPLOAD_DIR, filename)
 
 
+def _build_profile_response(user: User) -> ProfileResponse:
+    """Build ProfileResponse with role name from role_id."""
+    role_name = "authorized"
+    if user.role:
+        role_name = user.role.name
+    return ProfileResponse(
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        avatarUrl=user.avatarUrl,
+        role=role_name,
+        createdAt=user.created_at,
+    )
+
+
 @router.get("", response_model=ProfileResponse)
 async def get_profile(
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    return ProfileResponse(
-        id=current_user.id,
-        name=current_user.name,
-        email=current_user.email,
-        avatarUrl=current_user.avatarUrl,
-        role=current_user.role,
-        createdAt=current_user.created_at,
+    # Reload user with role relationship
+    result = await db.execute(
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.id == current_user.id)
     )
+    user = result.scalar_one()
+    return _build_profile_response(user)
 
 
 @router.put("", response_model=ProfileResponse)
@@ -57,15 +71,15 @@ async def update_profile(
     current_user.updated_at = datetime.utcnow()
     db.add(current_user)
     await db.commit()
-    await db.refresh(current_user)
-
-    return ProfileResponse(
-        id=current_user.id,
-        name=current_user.name,
-        email=current_user.email,
-        avatarUrl=current_user.avatarUrl,
-        role=current_user.role,
+    
+    # Reload with role
+    result = await db.execute(
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.id == current_user.id)
     )
+    user = result.scalar_one()
+    return _build_profile_response(user)
 
 
 @router.post("/avatar", response_model=ProfileResponse)
@@ -121,12 +135,12 @@ async def upload_avatar(
     current_user.updated_at = datetime.utcnow()
     db.add(current_user)
     await db.commit()
-    await db.refresh(current_user)
 
-    return ProfileResponse(
-        id=current_user.id,
-        name=current_user.name,
-        email=current_user.email,
-        avatarUrl=current_user.avatarUrl,
-        role=current_user.role,
+    # Reload with role
+    result = await db.execute(
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.id == current_user.id)
     )
+    user = result.scalar_one()
+    return _build_profile_response(user)

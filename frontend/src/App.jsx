@@ -35,6 +35,7 @@ import RightSidebar from './components/RightSidebar'
 function AppContent({ initialItem = 'Главная' }) {
   const { user, loading: authLoading, logout } = useAuth()
   const [activeItem, setActiveItem] = useState(initialItem)
+  const [activeMonitoring, setActiveMonitoring] = useState('Все новости')
   const [searchQuery, setSearchQuery] = useState('')
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef(null)
@@ -435,6 +436,8 @@ function AppContent({ initialItem = 'Главная' }) {
         <DashboardSidebar
           activeItem={activeItem}
           onNavigate={setActiveItem}
+          activeMonitoring={activeMonitoring}
+          onMonitoringChange={setActiveMonitoring}
           user={user}
           sourcesSummary={sourcesSummary}
           onOpenProfile={handleProfileClick}

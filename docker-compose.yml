@@ -18,19 +18,6 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    container_name: news-sentiment-redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   backend:
     build:
       context: ./backend
@@ -38,7 +25,6 @@ services:
     container_name: news-sentiment-backend
     environment:
       - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/news_sentiment
-      - REDIS_URL=redis://redis:6379/0
       - SECRET_KEY=dev-secret-key-change-in-production-min-32-characters-long
       - DEBUG=true
       - SCRAPER_INTERVAL_MINUTES=30
@@ -46,8 +32,6 @@ services:
       - "8000:8000"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     volumes:
       - ./backend:/app
@@ -75,20 +59,5 @@ services:
       backend:
         condition: service_healthy
 
-  tg_bot:
-    build:
-      context: ./tg_bot
-    container_name: news-sentiment-tg_bot
-    env_file:
-      - ./backend/.env
-    environment:
-      - BACKEND_URL=http://backend:8000
-    depends_on:
-      backend:
-        condition: service_healthy
-    volumes:
-      - ./tg_bot:/app
-
 volumes:
   postgres_data:
-  redis_data:

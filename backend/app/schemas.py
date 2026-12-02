@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import datetime, date
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from app.models import SentimentLabel, PostStatus, MarketCategory
+from app.models import SentimentLabel, UserArticleType, UserArticleStatus, ComplaintStatus, MarketCategory
 
 
 class CommunityPostBase(BaseModel):
@@ -13,7 +13,7 @@ class CommunityPostBase(BaseModel):
 
 
 class CommunityPostCreate(CommunityPostBase):
-    status: Optional[PostStatus] = PostStatus.PENDING
+    status: Optional[UserArticleStatus] = UserArticleStatus.PENDING
 
 
 class CommunityPostUpdate(BaseModel):
@@ -22,7 +22,7 @@ class CommunityPostUpdate(BaseModel):
     content: Optional[str] = None
     image_url: Optional[str] = Field(default=None, max_length=1000)
     tags: Optional[str] = Field(default=None, max_length=500)
-    status: Optional[PostStatus] = None
+    status: Optional[UserArticleStatus] = None
 
 
 class CommunityPostAuthor(BaseModel):
@@ -41,7 +41,7 @@ class CommunityPostResponse(BaseModel):
     content: str
     image_url: Optional[str] = None
     tags: Optional[str] = None
-    status: PostStatus
+    status: UserArticleStatus
     author_id: int
     published_at: Optional[datetime] = None
     views_count: int = 0
@@ -63,6 +63,9 @@ class CommunityPostListResponse(BaseModel):
     total_pages: int
 
 
+# ============================================================
+# AUTH SCHEMAS
+# ============================================================
 
 class Token(BaseModel):
     access_token: str
@@ -140,6 +143,54 @@ class ProfileUpdate(BaseModel):
     email: Optional[EmailStr] = None
 
 
+# ============================================================
+# ROLE SCHEMAS
+# ============================================================
+
+class RoleResponse(BaseModel):
+    id: int
+    name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ============================================================
+# CATEGORY SCHEMAS
+# ============================================================
+
+class CategoryBase(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    slug: str = Field(min_length=1, max_length=100)
+
+
+class CategoryCreate(CategoryBase):
+    pass
+
+
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    slug: Optional[str] = Field(default=None, min_length=1, max_length=100)
+
+
+class CategoryResponse(CategoryBase):
+    id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CategoryListResponse(BaseModel):
+    items: list[CategoryResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+# ============================================================
+# NEWS SOURCE SCHEMAS
+# ============================================================
+
 class SourceListItemResponse(BaseModel):
     id: int
     name: str
@@ -204,7 +255,7 @@ class NewsSourceBase(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     url: str = Field(max_length=500)
     rss_url: Optional[str] = Field(default=None, max_length=500)
-    language: str = Field(default="en", max_length=10)
+    language: str = Field(default="ru", max_length=10)
     country: Optional[str] = Field(default=None, max_length=100)
     is_active: bool = True
 
@@ -230,6 +281,10 @@ class NewsSourceResponse(NewsSourceBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ============================================================
+# ARTICLE SCHEMAS
+# ============================================================
+
 class ArticleBase(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     url: str = Field(max_length=1000)
@@ -238,6 +293,7 @@ class ArticleBase(BaseModel):
     image_url: Optional[str] = Field(default=None, max_length=1000)
     published_at: datetime
     source_id: int
+    category_id: Optional[int] = None
 
 
 class ArticleCreate(ArticleBase):
@@ -252,6 +308,7 @@ class ArticleUpdate(BaseModel):
     sentiment_score: Optional[float] = Field(default=None, ge=-1.0, le=1.0)
     sentiment_label: Optional[SentimentLabel] = None
     sentiment_confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    category_id: Optional[int] = None
 
 
 class ArticleResponse(ArticleBase):
@@ -263,6 +320,7 @@ class ArticleResponse(ArticleBase):
     created_at: datetime
     updated_at: datetime
     source: Optional[NewsSourceResponse] = None
+    category: Optional[CategoryResponse] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -275,26 +333,42 @@ class ArticleListResponse(BaseModel):
     total_pages: int
 
 
-class SentimentLogBase(BaseModel):
-    article_id: int
-    model_name: str = Field(max_length=100)
-    raw_score: float = Field(ge=-1.0, le=1.0)
-    label: SentimentLabel
-    confidence: float = Field(ge=0.0, le=1.0)
-    processing_time_ms: int
+# ============================================================
+# SENTIMENT ANALYSIS SCHEMAS
+# ============================================================
+
+class SentimentAnalysisBase(BaseModel):
+    article_id: Optional[int] = None
+    user_article_id: Optional[int] = None
+    model_name: str = Field(max_length=255)
+    model_version: Optional[str] = Field(default=None, max_length=100)
+    sentiment_score: float = Field(ge=-1.0, le=1.0)
+    sentiment_label: SentimentLabel
+    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
     model_config = ConfigDict(protected_namespaces=())
 
 
-class SentimentLogCreate(SentimentLogBase):
+class SentimentAnalysisCreate(SentimentAnalysisBase):
     pass
 
 
-class SentimentLogResponse(SentimentLogBase):
+class SentimentAnalysisResponse(SentimentAnalysisBase):
     id: int
-    created_at: datetime
+    is_current: bool
+    analyzed_at: datetime
+    article: Optional[ArticleResponse] = None
+    user_article: Optional["UserArticleResponse"] = None
 
     model_config = ConfigDict(from_attributes=True, protected_namespaces=())
+
+
+class SentimentAnalysisListResponse(BaseModel):
+    items: list[SentimentAnalysisResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
 
 
 class SentimentStatsResponse(BaseModel):
@@ -365,6 +439,238 @@ class SentimentBySource(BaseModel):
     avg_score: float
 
 
+# ============================================================
+# USER ARTICLE SCHEMAS (Community)
+# ============================================================
+
+class UserArticleBase(BaseModel):
+    title: str = Field(min_length=1, max_length=500)
+    content: str = Field(min_length=1)
+    summary: Optional[str] = None
+    url: Optional[str] = Field(default=None, max_length=1000)
+    type: UserArticleType = UserArticleType.ARTICLE
+    category_id: Optional[int] = None
+
+
+class UserArticleCreate(UserArticleBase):
+    status: UserArticleStatus = UserArticleStatus.PENDING
+
+
+class UserArticleUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=500)
+    content: Optional[str] = None
+    summary: Optional[str] = None
+    url: Optional[str] = Field(default=None, max_length=1000)
+    type: Optional[UserArticleType] = None
+    status: Optional[UserArticleStatus] = None
+    category_id: Optional[int] = None
+    moderation_comment: Optional[str] = None
+
+
+class UserArticleAuthor(BaseModel):
+    id: int
+    name: Optional[str] = None
+    avatarUrl: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserArticleResponse(UserArticleBase):
+    id: int
+    author_id: int
+    status: UserArticleStatus
+    category_id: Optional[int] = None
+    moderator_id: Optional[int] = None
+    moderation_comment: Optional[str] = None
+    moderated_at: Optional[datetime] = None
+    sentiment_score: Optional[float] = None
+    sentiment_label: Optional[SentimentLabel] = None
+    sentiment_confidence: Optional[float] = None
+    published_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+    author: Optional[UserArticleAuthor] = None
+    category: Optional[CategoryResponse] = None
+    moderator: Optional[UserArticleAuthor] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserArticleListResponse(BaseModel):
+    items: list[UserArticleResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+# ============================================================
+# COMMENT SCHEMAS
+# ============================================================
+
+class CommentBase(BaseModel):
+    content: str = Field(min_length=1)
+
+
+class CommentCreate(CommentBase):
+    user_article_id: int
+
+
+class CommentUpdate(BaseModel):
+    content: Optional[str] = None
+
+
+class CommentResponse(CommentBase):
+    id: int
+    user_id: int
+    user_article_id: int
+    deleted_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+    author: Optional[UserArticleAuthor] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CommentListResponse(BaseModel):
+    items: list[CommentResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+# ============================================================
+# LIKE SCHEMAS
+# ============================================================
+
+class LikeCreate(BaseModel):
+    user_article_id: int
+
+
+class LikeResponse(BaseModel):
+    user_id: int
+    user_article_id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ============================================================
+# COMPLAINT SCHEMAS
+# ============================================================
+
+class ComplaintBase(BaseModel):
+    reason: str = Field(min_length=1)
+
+
+class ComplaintCreate(ComplaintBase):
+    article_id: Optional[int] = None
+    user_article_id: Optional[int] = None
+
+
+class ComplaintUpdate(BaseModel):
+    status: Optional[ComplaintStatus] = None
+    resolution: Optional[str] = None
+
+
+class ComplaintResponse(ComplaintBase):
+    id: int
+    user_id: int
+    article_id: Optional[int] = None
+    user_article_id: Optional[int] = None
+    status: ComplaintStatus
+    moderator_id: Optional[int] = None
+    resolution: Optional[str] = None
+    created_at: datetime
+    resolved_at: Optional[datetime] = None
+    author: Optional[UserArticleAuthor] = None
+    moderator: Optional[UserArticleAuthor] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ComplaintListResponse(BaseModel):
+    items: list[ComplaintResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+# ============================================================
+# SCRAPING LOG SCHEMAS
+# ============================================================
+
+class ScrapingLogResponse(BaseModel):
+    id: int
+    source_id: Optional[int] = None
+    status: str
+    started_at: datetime
+    finished_at: Optional[datetime] = None
+    articles_found: int
+    articles_created: int
+    error_message: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ScrapingLogListResponse(BaseModel):
+    items: list[ScrapingLogResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+# ============================================================
+# CURRENCY RATE SCHEMAS
+# ============================================================
+
+class CurrencyRateBase(BaseModel):
+    currency_code: str = Field(min_length=3, max_length=3)
+    rate: float = Field(gt=0)
+    rate_date: date
+    source: str = "CBR"
+
+
+class CurrencyRateCreate(CurrencyRateBase):
+    pass
+
+
+class CurrencyRateResponse(CurrencyRateBase):
+    id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CurrencyRateListResponse(BaseModel):
+    items: list[CurrencyRateResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class CurrencyRateLatestResponse(BaseModel):
+    currency_code: str
+    rate: float
+    rate_date: date
+    source: str
+
+
+class CurrencyRatesOverviewResponse(BaseModel):
+    rates: list[CurrencyRateLatestResponse]
+    updated_at: datetime
+
+
+# ============================================================
+# SCRAPER SCHEMAS
+# ============================================================
+
 class ScraperStatusResponse(BaseModel):
     is_running: bool
     last_run: Optional[datetime] = None
@@ -374,11 +680,19 @@ class ScraperStatusResponse(BaseModel):
     errors: list[str] = []
 
 
+# ============================================================
+# HEALTH SCHEMAS
+# ============================================================
+
 class HealthResponse(BaseModel):
     status: str
     timestamp: datetime
     version: str = "1.0.0"
 
+
+# ============================================================
+# CONSENT SCHEMAS
+# ============================================================
 
 class ConsentDocumentStatus(BaseModel):
     accepted: bool
@@ -389,7 +703,7 @@ class ConsentDocumentStatus(BaseModel):
 class ConsentStatusResponse(BaseModel):
     privacy_policy: ConsentDocumentStatus
     terms: ConsentDocumentStatus
-    telegram_notifications: bool
+    telegram_notifications: bool = False
 
 
 class ConsentLogEntry(BaseModel):
@@ -416,6 +730,11 @@ class TelegramConsentUpdate(BaseModel):
 
 class ConsentWithdrawRequest(BaseModel):
     consent_type: str = Field(..., pattern=r"^[a-z_]+$")
+
+
+# ============================================================
+# MARKET SCHEMAS (legacy - keep for compatibility)
+# ============================================================
 
 class MarketObservationItem(BaseModel):
     observed_at: datetime
@@ -461,3 +780,7 @@ class MarketHistoryResponse(BaseModel):
     source_url: Optional[str] = None
     observations: list[MarketObservationItem]
     period: str
+
+
+# Forward reference resolution
+UserArticleResponse.model_rebuild()

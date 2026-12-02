@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Plus,
-  Search,
   EllipsisVertical,
   Edit2,
   Trash2,
@@ -257,7 +256,6 @@ const Sources = () => {
   } = useSourcesPage()
 
   const [filterMode, setFilterMode] = useState('active')
-  const [searchValue, setSearchValue] = useState(search)
   const [menu, setMenu] = useState(null) // { x, y, source }
   const [editTarget, setEditTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -281,19 +279,6 @@ const Sources = () => {
 
   const from = total > 0 ? (page - 1) * pageSize + 1 : 0
   const to = Math.min(page * pageSize, total)
-
-  const handleSearchChange = useCallback(
-    (event) => {
-      setSearchValue(event.target.value)
-      setTimeout(() => setSearch(event.target.value), 300)
-    },
-    [setSearch],
-  )
-
-  const handleInputClear = useCallback(() => {
-    setSearchValue('')
-    setSearch('')
-  }, [setSearch])
 
   const handleFilterChange = useCallback((value) => {
     setFilterMode(value)
@@ -459,26 +444,6 @@ const Sources = () => {
               )
             })}
           </div>
-          <div className="w-full lg:w-[234px] relative flex items-center gap-2 rounded-[6px] bg-[var(--bg-primary)] border border-[var(--border)]">
-            <Search className="h-[14px] w-[14px] text-[var(--text-muted)] shrink-0" strokeWidth={1.5} />
-            <input
-              type="search"
-              placeholder="Поиск источника…"
-              value={searchValue}
-              onChange={handleSearchChange}
-              className="h-[35px] w-full rounded-[6px] bg-transparent px-3 py-0 text-[11px] text-[var(--text-secondary)] focus:outline-none placeholder:text-[var(--text-muted)]"
-            />
-            {searchValue && (
-              <button
-                type="button"
-                onClick={handleInputClear}
-                aria-label="Очистить поиск"
-                className="h-[35px] shrink-0 rounded-[6px] px-2 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                <Search className="h-[14px] w-[14px]" strokeWidth={1.5} />
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Table */}
@@ -513,14 +478,12 @@ const Sources = () => {
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="h-[220px] text-center">
-                    {searchValue || filterMode !== 'active' ? (
+                    {filterMode !== 'active' ? (
                       <>
                         <p className="text-[var(--text-muted)]">По заданным фильтрам источники не найдены</p>
                         <button
                           type="button"
                           onClick={() => {
-                            setSearchValue('')
-                            setSearch('')
                             setFilterMode('all')
                             setActiveOnly(false)
                           }}

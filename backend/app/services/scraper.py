@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import Article, NewsSource, SentimentLabel
+from app.models import Article, NewsSource, SentimentLabel, ScrapingLog, SentimentAnalysis
 from app.services.parsers.aggregator import parse_all_sources
 from app.services.sentiment import analyze_article_sentiment, classify_title_rubert
 from app.services.anomaly_detector import check_anomalies
@@ -29,6 +29,43 @@ _LABEL_TO_ENUM = {
 def _resolve_sentiment_label(rubert_label: str) -> Optional[SentimentLabel]:
     """Преобразует строку от rubert-tiny2 в enum SentimentLabel."""
     return _LABEL_TO_ENUM.get(rubert_label)
+
+
+async def _save_sentiment_analysis(
+    db: AsyncSession,
+    article_id: int | None,
+    user_article_id: int | None,
+    model_name: str,
+    model_version: str,
+    sentiment_score: float,
+    sentiment_label: SentimentLabel,
+    confidence: float | None,
+):
+    """Сохраняет результат анализа тональности в таблицу sentiment_analysis."""
+    # Mark previous analyses as not current
+    if article_id:
+        await db.execute(
+            select(SentimentAnalysis)
+            .where(SentimentAnalysis.article_id == article_id, SentimentAnalysis.is_current.is_(True))
+        )
+        # We'll just add new one with is_current=True, old ones stay but we can query by is_current
+    elif user_article_id:
+        await db.execute(
+            select(SentimentAnalysis)
+            .where(SentimentAnalysis.user_article_id == user_article_id, SentimentAnalysis.is_current.is_(True))
+        )
+
+    analysis = SentimentAnalysis(
+        article_id=article_id,
+        user_article_id=user_article_id,
+        model_name=model_name,
+        model_version=model_version,
+        sentiment_score=sentiment_score,
+        sentiment_label=sentiment_label,
+        confidence=confidence,
+        is_current=True,
+    )
+    db.add(analysis)
 
 
 class ScraperService:
@@ -127,13 +164,26 @@ class ScraperService:
         return None
 
     async def scrape_source(self, db: AsyncSession, source: NewsSource) -> int:
+        # Create scraping log entry
+        scraping_log = ScrapingLog(
+            source_id=source.id,
+            status="running",
+            started_at=datetime.utcnow(),
+            articles_found=0,
+            articles_created=0,
+        )
+        db.add(scraping_log)
+        await db.flush()
+
         articles_data = []
         if source.rss_url:
             articles_data = await self.fetch_rss(source)
         else:
             articles_data = await self.fetch_html(source)
 
+        scraping_log.articles_found = len(articles_data)
         saved_count = 0
+
         for data in articles_data:
             try:
                 result = await db.execute(
@@ -168,6 +218,21 @@ class ScraperService:
                     sentiment_confidence=sentiment_confidence,
                 )
                 db.add(new_article)
+                await db.flush()
+
+                # Save sentiment analysis
+                if sentiment_score is not None and sentiment_label is not None:
+                    await _save_sentiment_analysis(
+                        db=db,
+                        article_id=new_article.id,
+                        user_article_id=None,
+                        model_name=settings.SENTIMENT_CLASSIFIER,
+                        model_version="1.0",
+                        sentiment_score=sentiment_score,
+                        sentiment_label=sentiment_label,
+                        confidence=sentiment_confidence,
+                    )
+
                 await db.commit()
 
                 try:
@@ -177,7 +242,7 @@ class ScraperService:
                             "id": new_article.id,
                             "title": new_article.title,
                             "content": new_article.content,
-                            "sentiment_score": new_article.sentiment_score,
+                            "sentiment_score": float(new_article.sentiment_score) if new_article.sentiment_score else None,
                             "source": source.name,
                             "published_at": str(new_article.published_at),
                         },
@@ -189,27 +254,40 @@ class ScraperService:
             except Exception as e:
                 logger.error(f"Error saving article {data.get('url')}: {e}")
                 self.errors.append(f"Save error: {str(e)}")
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
+
+        # Update scraping log
+        scraping_log.status = "success"
+        scraping_log.finished_at = datetime.utcnow()
+        scraping_log.articles_created = saved_count
+        await db.commit()
 
         return saved_count
 
     async def scrape_with_parsers(self, db: AsyncSession) -> int:
-        """Collect articles from all dedicated parser modules.
+        """Collect articles from all dedicated parser modules."""
+        # Create a general scraping log for parser run
+        scraping_log = ScrapingLog(
+            source_id=None,
+            status="running",
+            started_at=datetime.utcnow(),
+            articles_found=0,
+            articles_created=0,
+        )
+        db.add(scraping_log)
+        await db.flush()
 
-        Uses parse_all_sources() which runs each source parser with
-        per-source error isolation and link-based deduplication.
-        Then persists results to the database, also checking for
-        existing URLs in the current session to avoid DB duplicates.
-
-        Args:
-            db: Active async database session.
-
-        Returns:
-            Number of articles saved.
-        """
         try:
             articles_data = await parse_all_sources()
         except Exception as e:
             logger.error(f"Error collecting articles from parsers: {e}")
+            scraping_log.status = "error"
+            scraping_log.error_message = str(e)
+            scraping_log.finished_at = datetime.utcnow()
+            await db.commit()
             return 0
 
         # Build set of URLs already in DB for this session to avoid
@@ -226,7 +304,9 @@ class ScraperService:
         except Exception as e:
             logger.warning(f"Could not check existing URLs in DB: {e}")
 
+        scraping_log.articles_found = len(articles_data)
         saved_count = 0
+
         for data in articles_data:
             link = data.get("link", "")
             if link in existing_urls:
@@ -235,7 +315,7 @@ class ScraperService:
             try:
                 text = f"{data.get('title', '')} {data.get('text', '')}"
                 sentiment_score, sentiment_confidence = analyze_article_sentiment(
-                    text, source.language
+                    text, "ru"  # parsers are for Russian sources
                 )
                 rubert_label, _ = classify_title_rubert(data.get("title", ""))
                 sentiment_label = _resolve_sentiment_label(rubert_label)
@@ -243,14 +323,12 @@ class ScraperService:
                 # Resolve source_id from DB by matching source name
                 source_name = data.get("source", "")
                 source_id = None
-                source_language = "ru"
                 if source_name:
                     result = await db.execute(
                         select(NewsSource).where(NewsSource.name == source_name)
                     )
                     source = result.scalar_one_or_none()
                     source_id = source.id if source else None
-                    source_language = source.language if source else "ru"
 
                 if source_id is None:
                     logger.warning(
@@ -281,6 +359,21 @@ class ScraperService:
                     sentiment_confidence=sentiment_confidence,
                 )
                 db.add(new_article)
+                await db.flush()
+
+                # Save sentiment analysis
+                if sentiment_score is not None and sentiment_label is not None:
+                    await _save_sentiment_analysis(
+                        db=db,
+                        article_id=new_article.id,
+                        user_article_id=None,
+                        model_name=settings.SENTIMENT_CLASSIFIER,
+                        model_version="1.0",
+                        sentiment_score=sentiment_score,
+                        sentiment_label=sentiment_label,
+                        confidence=sentiment_confidence,
+                    )
+
                 await db.commit()
 
                 try:
@@ -291,7 +384,7 @@ class ScraperService:
                                 "id": new_article.id,
                                 "title": new_article.title,
                                 "content": new_article.content,
-                                "sentiment_score": new_article.sentiment_score,
+                                "sentiment_score": float(new_article.sentiment_score) if new_article.sentiment_score else None,
                                 "source": data.get("source", ""),
                                 "published_at": str(new_article.published_at),
                             },
@@ -310,6 +403,12 @@ class ScraperService:
                     pass
 
         logger.info(f"scrape_with_parsers: saved {saved_count} articles")
+
+        # Update scraping log
+        scraping_log.status = "success"
+        scraping_log.finished_at = datetime.utcnow()
+        scraping_log.articles_created = saved_count
+        await db.commit()
 
         # Check for sentiment anomalies after scraping
         try:
@@ -376,15 +475,13 @@ async def run_news_scraper(db: AsyncSession | None = None):
 
 
 async def seed_initial_sources(db: AsyncSession) -> int:
-    """Seed the news_sources table with initial sources.
-
-    If sources already exist, adds only the missing ones.
-    """
+    """Seed the news_sources table with initial sources (Russian only)."""
     result = await db.execute(select(NewsSource))
     existing_sources = result.scalars().all()
     existing_names = {s.name for s in existing_sources}
     existing_urls = {s.url for s in existing_sources}
 
+    # Only Russian sources
     initial_sources = [
         {
             "name": "Habr IT",
@@ -422,30 +519,6 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "name": "Kommersant",
             "url": "https://kommersant.ru",
             "rss_url": "https://www.kommersant.ru/RSS/news.xml",
-            "language": "ru",
-            "country": "RU",
-            "is_active": True,
-        },
-        {
-            "name": "BBC News",
-            "url": "https://bbc.com/news",
-            "rss_url": "http://feeds.bbci.co.uk/news/rss.xml",
-            "language": "en",
-            "country": "GB",
-            "is_active": True,
-        },
-        {
-            "name": "RBC All",
-            "url": "https://rbc.ru/news",
-            "rss_url": "http://static.feed.rbc.ru/rbc/logical/footer/news.rss",
-            "language": "ru",
-            "country": "RU",
-            "is_active": True,
-        },
-        {
-            "name": "Kommersant Main",
-            "url": "https://www.kommersant.ru",
-            "rss_url": "https://www.kommersant.ru/RSS/main.xml",
             "language": "ru",
             "country": "RU",
             "is_active": True,
@@ -504,22 +577,6 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "rss_url": "https://trends.rbc.ru/rss",
             "language": "ru",
             "country": "RU",
-            "is_active": True,
-        },
-        {
-            "name": "TechCrunch",
-            "url": "https://techcrunch.com",
-            "rss_url": "https://techcrunch.com/feed/",
-            "language": "en",
-            "country": "US",
-            "is_active": True,
-        },
-        {
-            "name": "Hacker News",
-            "url": "https://news.ycombinator.com",
-            "rss_url": "https://news.ycombinator.com/rss",
-            "language": "en",
-            "country": "US",
             "is_active": True,
         },
     ]

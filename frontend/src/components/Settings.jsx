@@ -3,7 +3,6 @@ import { useAuth } from '../hooks/useAuth.jsx'
 import { useTheme } from '../hooks/useTheme.jsx'
 import api from '../hooks/api'
 import {
-  Bell,
   Check,
   ChevronDown,
   Download,
@@ -19,7 +18,6 @@ import {
   Smartphone,
   Sun,
   Trash2,
-  Zap,
 } from 'lucide-react'
 
 const BRAND = '#7956FF'
@@ -27,8 +25,6 @@ const BRAND_SOFT = '#B4A0FF'
 
 const TABS = [
   { id: 'profile', label: 'Профиль' },
-  { id: 'notifications', label: 'Уведомления' },
-  { id: 'integrations', label: 'Интеграции' },
   { id: 'sources', label: 'Источники' },
   { id: 'appearance', label: 'Внешний вид' },
   { id: 'security', label: 'Безопасность' },
@@ -201,8 +197,6 @@ export default function Settings({ onNavigate }) {
     updateProfile: saveProfileRequest,
     updateAvatar: uploadAvatarRequest,
     changePassword: requestPasswordChange,
-    getConsentStatus,
-    updateTelegramConsent,
   } = useAuth()
   const { theme, setTheme } = useTheme()
 
@@ -211,25 +205,14 @@ export default function Settings({ onNavigate }) {
   const [profileError, setProfileError] = useState('')
   const fileInputRef = useRef(null)
 
-  const [consent, setConsent] = useState(null)
-  const [telegramState, setTelegramState] = useState('idle')
-  const [telegramError, setTelegramError] = useState('')
-
   const [sources, setSources] = useState([])
   const [sourcesSummary, setSourcesSummary] = useState(null)
 
   const [activeTab, setActiveTab] = useState('profile')
-  const [digestTime, setDigestTime] = useState(() => readPref('mn.digestTime', '09:00'))
-  const [timezone, setTimezone] = useState(() => readPref('mn.timezone', 'Москва - UTC+3'))
-  const [dailyDigest, setDailyDigest] = useState(() => readPref('mn.dailyDigest', true))
-  const [toneShift, setToneShift] = useState(() => readPref('mn.toneShift', true))
-  const [communityReplies, setCommunityReplies] = useState(() => readPref('mn.communityReplies', false))
-  const [productUpdates, setProductUpdates] = useState(() => readPref('mn.productUpdates', true))
-  const [aiSignals, setAiSignals] = useState(() => readPref('mn.aiSignals', true))
   const [hideDuplicates, setHideDuplicates] = useState(() => readPref('mn.hideDuplicates', false))
   const [reduceMotion, setReduceMotion] = useState(() => readPref('mn.reduceMotion', false))
   const [density, setDensity] = useState(() => readPref('mn.density', 'Комфортная'))
-  const [publicationLanguage, setPublicationLanguage] = useState(() => readPref('mn.publicationLanguage', 'Русский и английский'))
+  const [publicationLanguage, setPublicationLanguage] = useState(() => readPref('mn.publicationLanguage', 'Только русский'))
   const [startTopic, setStartTopic] = useState(() => readPref('mn.startTopic', 'Все новости'))
   const [preferredSources, setPreferredSources] = useState(() => readPref('mn.preferredSources', []))
   const [twoFactor, setTwoFactor] = useState(() => readPref('mn.twoFactor', false))
@@ -255,18 +238,6 @@ export default function Settings({ onNavigate }) {
       active = false
     }
   }, [])
-
-  useEffect(() => {
-    let active = true
-    getConsentStatus()
-      .then((data) => {
-        if (active) setConsent(data)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [getConsentStatus])
 
   useEffect(() => {
     let active = true
@@ -357,22 +328,6 @@ export default function Settings({ onNavigate }) {
     }
   }
 
-  const toggleTelegram = async (enabled) => {
-    setTelegramState('saving')
-    setTelegramError('')
-    try {
-      const data = await updateTelegramConsent(enabled)
-      setConsent(data)
-    } catch (error) {
-      setTelegramError(
-        error?.response?.data?.detail || 'Не удалось изменить настройки Telegram. Попробуйте ещё раз.'
-      )
-    } finally {
-      setTelegramState('idle')
-    }
-  }
-
-  const telegramConnected = Boolean(consent?.telegram_notifications)
   const activeSources = sources.filter((source) => source.is_active)
   const totalSources = sourcesSummary?.total_sources ?? sources.length
   const visibleSources = activeSources.slice(0, 4)
@@ -398,7 +353,7 @@ export default function Settings({ onNavigate }) {
             Пространство под Вас
           </h1>
           <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-            Профиль, уведомления и всё, что делает работу с новостями удобнее.
+            Профиль, предпочтения источников, внешний вид и безопасность.
           </p>
         </div>
         <PrimaryButton onClick={saveProfile} disabled={profileState === 'saving'}>
@@ -493,141 +448,8 @@ export default function Settings({ onNavigate }) {
 
         </SectionCard>
 
-        {/* 02 — Уведомления */}
-        <SectionCard number="02" title="Уведомления" id="notifications">
-          <div className="divide-y divide-[var(--border-subtle)]">
-            <Toggle
-              id="toggle-daily-digest"
-              label="Ежедневная сводка"
-              description="Главные темы и настроение дня на почту"
-              checked={dailyDigest}
-              onChange={(value) => persist('mn.dailyDigest', value, setDailyDigest)}
-            />
-            <Toggle
-              id="toggle-tone-shift"
-              label="Заметные изменения тональности"
-              description="Когда индекс по вашим темам меняется на 10 п.п."
-              checked={toneShift}
-              onChange={(value) => persist('mn.toneShift', value, setToneShift)}
-            />
-            <Toggle
-              id="toggle-community"
-              label="Ответы в сообществе"
-              description="Комментарии к вашим публикациям"
-              checked={communityReplies}
-              onChange={(value) => persist('mn.communityReplies', value, setCommunityReplies)}
-            />
-            <Toggle
-              id="toggle-product"
-              label="Обновления продукта"
-              description="Новые функции и новости MoodNews"
-              checked={productUpdates}
-              onChange={(value) => persist('mn.productUpdates', value, setProductUpdates)}
-            />
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-2">
-            <LabeledField label="Время сводки">
-              <Select
-                id="select-digest-time"
-                value={digestTime}
-                onChange={(value) => persist('mn.digestTime', value, setDigestTime)}
-                options={['08:00', '09:00', '10:00', '12:00', '18:00', '20:00']}
-              />
-            </LabeledField>
-            <LabeledField label="Часовой пояс">
-              <Select
-                id="select-timezone"
-                value={timezone}
-                onChange={(value) => persist('mn.timezone', value, setTimezone)}
-                options={['Москва - UTC+3', 'Екатеринбург - UTC+5', 'Новосибирск - UTC+7', 'Калининград - UTC+2']}
-              />
-            </LabeledField>
-          </div>
-        </SectionCard>
-
-        {/* 03 — Интеграции */}
-        <SectionCard number="03" title="Telegram-интеграция" id="integrations">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-card-active)] text-sm font-semibold text-[var(--text-secondary)]">
-                @
-              </span>
-              <div>
-                <p className="text-sm font-medium text-[var(--text-primary)]">
-                  {telegramConnected ? 'Подключён' : 'Не подключён'}
-                </p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {telegramConnected ? '@moodnews' : 'Привяжите Telegram, чтобы получать сводки'}
-                </p>
-              </div>
-            </div>
-            {telegramConnected ? (
-              <Badge tone="success">
-                <Check className="h-3 w-3" strokeWidth={3} />
-                Подключён
-              </Badge>
-            ) : (
-              <Badge tone="neutral">Не подключён</Badge>
-            )}
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="text-[13px] font-medium text-[var(--text-primary)]">Бот @MoodNewsBot</p>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                {telegramConnected ? 'Бот подключён' : 'Подключите бота, чтобы включить сводки'}
-              </p>
-            </div>
-            {telegramConnected ? (
-              <GhostButton onClick={() => toggleTelegram(false)} disabled={telegramState === 'saving'}>
-                Отключить
-              </GhostButton>
-            ) : (
-              <a
-                href="https://t.me/moodnews_alerts_bot"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-opacity hover:opacity-80"
-                style={{ backgroundColor: BRAND }}
-              >
-                Подключить
-              </a>
-            )}
-          </div>
-
-          <div className="mt-4 divide-y divide-[var(--border-subtle)]">
-            <Toggle
-              id="toggle-telegram-digest"
-              label="Отправлять сводку в Telegram"
-              description={`Ежедневно в ${digestTime} по вашему времени`}
-              checked={telegramConnected}
-              onChange={toggleTelegram}
-            />
-            <Toggle
-              id="toggle-ai-signals"
-              label="Мгновенные AI-сигналы"
-              description="Важные сдвиги по выбранным темам"
-              checked={aiSignals}
-              onChange={(value) => persist('mn.aiSignals', value, setAiSignals)}
-            />
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <GhostButton onClick={() => window.open('https://t.me/moodnews_alerts_bot', '_blank', 'noopener,noreferrer')}>
-              <Zap className="h-4 w-4" strokeWidth={2.2} />
-              Тестовое сообщение
-            </GhostButton>
-            {telegramError ? <p className="text-xs text-[var(--negative)]">{telegramError}</p> : null}
-          </div>
-
-          <p className="mt-4 text-xs leading-5 text-[var(--text-muted)]">
-            Бот не запрашивает пароль и не читает ваши переписки.
-          </p>
-        </SectionCard>
-
-        {/* 04 — Источники */}
-        <SectionCard number="04" title="Предпочтения источников" id="sources">
+        {/* 02 — Источники */}
+        <SectionCard number="02" title="Предпочтения источников" id="sources">
           <p className="text-[13px] leading-5 text-[var(--text-secondary)]">
             Приоритетные издания будут выше в вашей ленте. На расчёт общей статистики это не влияет.
           </p>
@@ -680,7 +502,7 @@ export default function Settings({ onNavigate }) {
                 id="select-publication-language"
                 value={publicationLanguage}
                 onChange={(value) => persist('mn.publicationLanguage', value, setPublicationLanguage)}
-                options={['Русский и английский', 'Только русский', 'Только английский']}
+                options={['Только русский']}
               />
             </LabeledField>
             <LabeledField label="Стартовая тема">
@@ -714,8 +536,8 @@ export default function Settings({ onNavigate }) {
           </button>
         </SectionCard>
 
-        {/* 05 — Внешний вид */}
-        <SectionCard number="05" title="Внешний вид" id="appearance">
+        {/* 03 — Внешний вид */}
+        <SectionCard number="03" title="Внешний вид" id="appearance">
           <LabeledField label="Тема интерфейса">
             <div className="mt-1 grid grid-cols-3 gap-2">
               {[
@@ -774,7 +596,7 @@ export default function Settings({ onNavigate }) {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Bell className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+              <Sun className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
               <div>
                 <p className="text-xs text-[var(--text-muted)]">Формат даты</p>
                 <p className="text-sm text-[var(--text-primary)]">ДД.ММ.ГГГГ</p>
@@ -783,8 +605,8 @@ export default function Settings({ onNavigate }) {
           </div>
         </SectionCard>
 
-        {/* 06 — Безопасность */}
-        <SectionCard number="06" title="Безопасность аккаунта" id="security">
+        {/* 04 — Безопасность */}
+        <SectionCard number="04" title="Безопасность аккаунта" id="security">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-card-active)]">

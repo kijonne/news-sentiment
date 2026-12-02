@@ -11,7 +11,6 @@ from app.schemas import (
     ConsentStatusResponse,
     ConsentLogEntry,
     ConsentLogListResponse,
-    TelegramConsentUpdate,
     ConsentWithdrawRequest,
 )
 from app.api.auth import get_current_active_user
@@ -44,49 +43,6 @@ async def get_consent_status(
                 else None
             ),
         },
-        telegram_notifications=current_user.telegram_notifications_enabled,
-    )
-
-
-@router.put("/telegram", response_model=ConsentStatusResponse)
-async def update_telegram_consent(
-    body: TelegramConsentUpdate,
-    current_user: Annotated[User, Depends(get_current_active_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-):
-    current_user.telegram_notifications_enabled = body.enabled
-    await db.commit()
-
-    consent_log = ConsentLog(
-        user_id=current_user.id,
-        consent_type="telegram_notifications",
-        action="accepted" if body.enabled else "withdrawn",
-        version=settings.CONSENT_PRIVACY_POLICY_VERSION,
-    )
-    db.add(consent_log)
-    await db.commit()
-    await db.refresh(current_user)
-
-    return ConsentStatusResponse(
-        privacy_policy={
-            "accepted": current_user.privacy_policy_accepted,
-            "version": current_user.privacy_policy_version or settings.CONSENT_PRIVACY_POLICY_VERSION,
-            "accepted_at": (
-                current_user.privacy_policy_accepted_at.isoformat()
-                if current_user.privacy_policy_accepted_at
-                else None
-            ),
-        },
-        terms={
-            "accepted": current_user.terms_accepted,
-            "version": current_user.terms_version or settings.CONSENT_TERMS_VERSION,
-            "accepted_at": (
-                current_user.terms_accepted_at.isoformat()
-                if current_user.terms_accepted_at
-                else None
-            ),
-        },
-        telegram_notifications=current_user.telegram_notifications_enabled,
     )
 
 
@@ -142,7 +98,6 @@ async def withdraw_consent(
                 else None
             ),
         },
-        telegram_notifications=current_user.telegram_notifications_enabled,
     )
 
 

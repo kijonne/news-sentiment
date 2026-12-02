@@ -383,19 +383,7 @@ export default function CommunityNewsPage() {
           ) : null}
         </div>
         <aside className="space-y-4">
-          <div className="rounded-[10px] border border-[#292933] bg-[#111117] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="text-[15px]">Как начать публикацию</div>
-              <div className="text-[11px] text-[#727285]">Гайд</div>
-            </div>
-            <p className="text-[12px] leading-[150%] text-[#A0A0B1]">
-              Делитесь наблюдениями, факт-чеками, подборками источников и выводами по медийной повестке. Краткий контекст
-              помогает сообществу лучше понять материал.
-            </p>
-            <button type="button" className="text-[11px] text-[#B4A0FF] hover:underline">
-              Рекомендации по публикациям
-            </button>
-          </div>
+          {/* Guide block removed - duplicate, already in the collapsible section above */}
         </aside>
       </div>
     </div>

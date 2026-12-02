@@ -10,9 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import User, ConsentLog
+from app.models import User, ConsentLog, Role
 from app.schemas import Token, TokenData, UserCreate, UserResponse, UserUpdate, PasswordChange
-from app.services.telegram import send_telegram_alert
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -109,10 +108,18 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
 
         hashed_password = get_password_hash(user_data.password)
         now = datetime.utcnow()
+        
+        # Default role: authorized (id=2)
+        default_role = await db.execute(select(Role).where(Role.id == 2))
+        role = default_role.scalar_one_or_none()
+        if not role:
+            raise HTTPException(status_code=500, detail="Default role not configured")
+
         user = User(
             email=email_lower,
             hashed_password=hashed_password,
             full_name=user_data.full_name,
+            role_id=role.id,
             privacy_policy_accepted=True,
             privacy_policy_version=user_data.privacy_policy_version,
             privacy_policy_accepted_at=now,
@@ -168,17 +175,15 @@ async def login(
         if not user.is_active:
             raise HTTPException(status_code=400, detail="Inactive user")
 
+        # Update last_login_at
+        user.last_login_at = datetime.utcnow()
+        
         access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(
             data={"sub": user.email}, expires_delta=access_token_expires
         )
         
-        # Send Telegram alert for login
-        try:
-            display_name = user.full_name or user.email
-            await send_telegram_alert(f"🔔 <b>Внимание!</b> Зафиксирован вход в аккаунт под пользователем <b>{display_name}</b>.")
-        except Exception as e:
-            logger.error(f"Failed to send Telegram login alert: {e}")
+        await db.commit()
         
         return {"access_token": access_token, "token_type": "bearer"}
     except HTTPException:
@@ -220,6 +225,7 @@ async def change_password(
         )
 
     current_user.hashed_password = get_password_hash(password_data.new_password)
+    current_user.password_changed_at = datetime.utcnow()
     await db.commit()
     await db.refresh(current_user)
     return {"access_token": "", "token_type": "bearer"}

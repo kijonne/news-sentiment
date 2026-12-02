@@ -123,18 +123,8 @@ export function AuthProvider({ children }) {
     return response.data
   }
 
-  const updateTelegramConsent = async (enabled) => {
-    const response = await api.put('/consent/telegram', { enabled })
-    return response.data
-  }
-
-  const withdrawConsent = async (consentType) => {
-    const response = await api.put('/consent/withdraw', { consent_type: consentType })
-    return response.data
-  }
-
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updateAvatar, changePassword, refetch: fetchUser, getConsentStatus, updateTelegramConsent, withdrawConsent }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, updateAvatar, changePassword, refetch: fetchUser, getConsentStatus }}>
       {children}
     </AuthContext.Provider>
   )
