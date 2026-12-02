@@ -65,7 +65,9 @@ const StatCard = ({ label, value, valueClassName, subtext }) => (
 const StatusBadge = ({ active }) => (
   <span className="inline-flex items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-[11px] font-mono font-medium">
     <span
-      className={active ? 'bg-[#112C23] text-[#45D694]' : 'bg-[#202632] text-[#96A3BA]'}
+      className={active
+        ? 'bg-[var(--success-bg)] text-[var(--success)] border border-[var(--success-border)]'
+        : 'bg-[var(--neutral-bg)] text-[var(--text-muted)] border border-[var(--border)]'}
     >
       {active ? 'Активно' : 'Приостановлен'}
     </span>
