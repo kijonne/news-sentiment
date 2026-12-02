@@ -242,6 +242,7 @@ async def get_articles(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=200),
     source_id: int | None = Query(default=None),
+    category_id: int | None = Query(default=None),
     sentiment_label: SentimentLabel | None = Query(default=None),
     days: int = Query(default=30, ge=1, le=365),
     search: str | None = Query(default=None, max_length=200),
@@ -255,6 +256,10 @@ async def get_articles(
     if source_id:
         base_query = base_query.where(Article.source_id == source_id)
         count_query = count_query.where(Article.source_id == source_id)
+
+    if category_id:
+        base_query = base_query.where(Article.category_id == category_id)
+        count_query = count_query.where(Article.category_id == category_id)
 
     if sentiment_label:
         base_query = base_query.where(Article.sentiment_label == sentiment_label)

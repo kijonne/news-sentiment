@@ -96,8 +96,15 @@ function AppContent({ initialItem = 'Главная' }) {
   const PAGE_SIZE = 25
 
   // Filters state
-  const [filters, setFilters] = useState({ sentiment: '', sourceId: '' })
+  const [filters, setFilters] = useState({ sentiment: '', sourceId: '', categoryId: '' })
   const [sort, setSort] = useState('newest')
+
+  // Map "Мой мониторинг" items to category IDs
+  const monitoringCategoryMap = useMemo(() => ({
+    'Все новости': '',
+    'Технологии и ИИ': '2',  // tech-ai category
+    'Экономика': '1',        // economy category
+  }), [])
 
   const requestRef = useRef(0)
   const { data: sourcesSummary, loading: sourcesSummaryLoading } = useSourceSummary()
@@ -169,6 +176,7 @@ function AppContent({ initialItem = 'Главная' }) {
       })
       if (currentFilters.sentiment) params.append('sentiment_label', currentFilters.sentiment)
       if (currentFilters.sourceId) params.append('source_id', currentFilters.sourceId)
+      if (currentFilters.categoryId) params.append('category_id', currentFilters.categoryId)
       if (currentSort && currentSort !== 'newest') params.append('sort', currentSort)
 
       const requests = [
@@ -271,6 +279,15 @@ function AppContent({ initialItem = 'Главная' }) {
     setPage(1)
     loadData(1, filters, newSort)
   }, [filters, loadData])
+
+  // Update category filter when activeMonitoring changes
+  const handleMonitoringChange = useCallback((monitoringItem) => {
+    setActiveMonitoring(monitoringItem)
+    const categoryId = monitoringCategoryMap[monitoringItem] || ''
+    setFilters(prev => ({ ...prev, categoryId }))
+    setPage(1)
+    loadData(1, { ...filters, categoryId }, sort)
+  }, [filters, sort, loadData, monitoringCategoryMap])
 
   const ErrorDisplay = ({ message }) => (
     <div className="flex min-h-[300px] items-center justify-center rounded-2xl border border-red-200 bg-red-50 p-8">
@@ -437,7 +454,7 @@ function AppContent({ initialItem = 'Главная' }) {
           activeItem={activeItem}
           onNavigate={setActiveItem}
           activeMonitoring={activeMonitoring}
-          onMonitoringChange={setActiveMonitoring}
+          onMonitoringChange={handleMonitoringChange}
           user={user}
           sourcesSummary={sourcesSummary}
           onOpenProfile={handleProfileClick}

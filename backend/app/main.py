@@ -15,6 +15,7 @@ from app.database import init_db, close_db, AsyncSessionLocal
 from app.services.scraper import scraper_service, seed_initial_sources
 from app.services.parsers import parse_all_sources
 from app.services import cbr_service as cbr_service_module
+from app.services.currency_service import currency_rate_service
 from app.websocket import manager
 
 settings = get_settings()
@@ -49,6 +50,16 @@ async def scheduled_parser_job():
             logger.error(f"Parser job error: {e}")
 
 
+async def scheduled_currency_job():
+    """Background job that fetches CBR currency rates and stores them."""
+    logger.info("Running scheduled currency rates job")
+    async with AsyncSessionLocal() as db:
+        try:
+            await currency_rate_service.fetch_and_store_rates(db)
+        except Exception as e:
+            logger.error(f"Currency job error: {e}")
+
+
 async def startup_initialization():
     """Initialize database and seed default sources on startup."""
     logger.info("Starting up...")
@@ -75,15 +86,25 @@ async def startup_initialization():
         name="Dedicated Source Parsers",
         replace_existing=True,
     )
+    scheduler.add_job(
+        scheduled_currency_job,
+        trigger=IntervalTrigger(minutes=60),
+        id="currency_job",
+        name="CBR Currency Rates",
+        replace_existing=True,
+    )
     scheduler.start()
-    logger.info("Scheduler started with 15/10 min interval")
+    logger.info("Scheduler started with 15/10/60 min interval")
 
-    # Run scrapers immediately on startup
+    # Run jobs immediately on startup
     logger.info("Running initial scraper job...")
     await scheduled_scraper_job()
 
     logger.info("Running initial parser job...")
     await scheduled_parser_job()
+
+    logger.info("Running initial currency rates job...")
+    await scheduled_currency_job()
 
 
 async def shutdown_cleanup():
