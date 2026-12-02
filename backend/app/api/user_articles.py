@@ -5,7 +5,7 @@ from sqlalchemy import func, select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import UserArticle, UserArticleStatus, UserArticleType, User, Category
+from app.models import UserArticle, UserArticleStatus, UserArticleType, User, Category, Role
 from app.schemas import (
     UserArticleCreate,
     UserArticleUpdate,
@@ -14,7 +14,7 @@ from app.schemas import (
     UserArticleType as UserArticleTypeSchema,
     UserArticleStatus as UserArticleStatusSchema,
 )
-from app.api.auth import get_current_active_user
+from app.api.deps import require_authorized, require_contributor, require_moderator, require_admin, require_roles, get_user_with_role
 
 router = APIRouter(prefix="/user-articles", tags=["User Articles"])
 
@@ -30,10 +30,12 @@ async def list_user_articles(
     author_id: int | None = Query(default=None),
     search: str | None = Query(default=None, max_length=200),
     my_only: bool = Query(default=False),
-    current_user: Annotated[User, Depends(get_current_active_user)] = None,
+    current_user: Annotated[User, Depends(get_user_with_role)] = None,
 ):
-    base_query = select(UserArticle)
-    count_query = select(func.count(UserArticle.id))
+    # Public list: only APPROVED articles unless my_only
+    # Authorized users can view public feed
+    base_query = select(UserArticle).where(UserArticle.deleted_at.is_(None))
+    count_query = select(func.count(UserArticle.id)).where(UserArticle.deleted_at.is_(None))
 
     if my_only and current_user:
         base_query = base_query.where(UserArticle.author_id == current_user.id)
@@ -100,9 +102,9 @@ async def list_user_articles(
 async def get_user_article(
     article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)] = None,
+    current_user: Annotated[User, Depends(get_user_with_role)] = None,
 ):
-    result = await db.execute(select(UserArticle).where(UserArticle.id == article_id))
+    result = await db.execute(select(UserArticle).where(UserArticle.id == article_id, UserArticle.deleted_at.is_(None)))
     article = result.scalar_one_or_none()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
@@ -112,11 +114,8 @@ async def get_user_article(
         if not current_user:
             raise HTTPException(status_code=404, detail="Article not found")
         if article.author_id != current_user.id:
-            # Check if moderator or admin
-            from app.models import Role
-            role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-            role = role_result.scalar_one_or_none()
-            if not role or role.name not in ("moderator", "admin"):
+            role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
+            if role_name not in ("moderator", "admin"):
                 raise HTTPException(status_code=404, detail="Article not found")
 
     return article
@@ -126,15 +125,9 @@ async def get_user_article(
 async def create_user_article(
     article_data: UserArticleCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_contributor)],
 ):
-    # Check if user can create articles (contributor, moderator, admin)
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-    if not role or role.name not in ("contributor", "moderator", "admin"):
-        raise HTTPException(status_code=403, detail="Not authorized to create articles")
-
+    # Contributors, moderators, admins can create articles
     article = UserArticle(
         title=article_data.title,
         content=article_data.content,
@@ -157,20 +150,17 @@ async def update_user_article(
     article_id: int,
     article_data: UserArticleUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
-    result = await db.execute(select(UserArticle).where(UserArticle.id == article_id))
+    result = await db.execute(select(UserArticle).where(UserArticle.id == article_id, UserArticle.deleted_at.is_(None)))
     article = result.scalar_one_or_none()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
 
     # Check authorization
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-
+    role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
     is_author = article.author_id == current_user.id
-    is_moderator = role and role.name in ("moderator", "admin")
+    is_moderator = role_name in ("moderator", "admin")
 
     if not is_author and not is_moderator:
         raise HTTPException(status_code=403, detail="Not authorized to update this article")
@@ -200,19 +190,16 @@ async def update_user_article(
 async def delete_user_article(
     article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
-    result = await db.execute(select(UserArticle).where(UserArticle.id == article_id))
+    result = await db.execute(select(UserArticle).where(UserArticle.id == article_id, UserArticle.deleted_at.is_(None)))
     article = result.scalar_one_or_none()
     if not article:
         raise HTTPException(status_code=404, detail="Article not found")
 
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-
+    role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
     is_author = article.author_id == current_user.id
-    is_admin = role and role.name == "admin"
+    is_admin = role_name == "admin"
 
     if not is_author and not is_admin:
         raise HTTPException(status_code=403, detail="Not authorized to delete this article")
@@ -227,13 +214,13 @@ async def delete_user_article(
 @router.get("/me/articles", response_model=UserArticleListResponse)
 async def get_my_articles(
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=50),
     status_filter: UserArticleStatus | None = Query(default=None, alias="status"),
 ):
-    base_query = select(UserArticle).where(UserArticle.author_id == current_user.id)
-    count_query = select(func.count(UserArticle.id)).where(UserArticle.author_id == current_user.id)
+    base_query = select(UserArticle).where(UserArticle.author_id == current_user.id, UserArticle.deleted_at.is_(None))
+    count_query = select(func.count(UserArticle.id)).where(UserArticle.author_id == current_user.id, UserArticle.deleted_at.is_(None))
 
     if status_filter is not None:
         base_query = base_query.where(UserArticle.status == status_filter)

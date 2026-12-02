@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import Complaint, ComplaintStatus, Article, UserArticle, User
 from app.schemas import ComplaintCreate, ComplaintUpdate, ComplaintResponse, ComplaintListResponse
-from app.api.auth import get_current_active_user
+from app.api.deps import require_authorized, require_moderator, require_admin, get_user_with_role
 
 router = APIRouter(prefix="/complaints", tags=["Complaints"])
 
@@ -18,13 +18,13 @@ async def list_complaints(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     status_filter: ComplaintStatus | None = Query(default=None, alias="status"),
-    current_user: Annotated[User, Depends(get_current_active_user)] = None,
+    current_user: Annotated[User, Depends(get_user_with_role)] = None,
 ):
-    # Get user's role
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-    is_moderator = role and role.name in ("moderator", "admin")
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
+    is_moderator = role_name in ("moderator", "admin")
 
     base_query = select(Complaint)
     count_query = select(func.count(Complaint.id))
@@ -59,17 +59,15 @@ async def list_complaints(
 async def get_complaint(
     complaint_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
     result = await db.execute(select(Complaint).where(Complaint.id == complaint_id))
     complaint = result.scalar_one_or_none()
     if not complaint:
         raise HTTPException(status_code=404, detail="Complaint not found")
 
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-    is_moderator = role and role.name in ("moderator", "admin")
+    role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
+    is_moderator = role_name in ("moderator", "admin")
 
     if not is_moderator and complaint.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to view this complaint")
@@ -81,7 +79,7 @@ async def get_complaint(
 async def create_complaint(
     complaint_data: ComplaintCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
     # Validate target exists
     if complaint_data.article_id:
@@ -92,7 +90,8 @@ async def create_complaint(
         target = await db.execute(
             select(UserArticle).where(
                 UserArticle.id == complaint_data.user_article_id,
-                UserArticle.status == UserArticle.APPROVED
+                UserArticle.status == UserArticleStatus.APPROVED,
+                UserArticle.deleted_at.is_(None)
             )
         )
         if not target.scalar_one_or_none():
@@ -117,20 +116,12 @@ async def update_complaint(
     complaint_id: int,
     complaint_data: ComplaintUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_moderator)],
 ):
     result = await db.execute(select(Complaint).where(Complaint.id == complaint_id))
     complaint = result.scalar_one_or_none()
     if not complaint:
         raise HTTPException(status_code=404, detail="Complaint not found")
-
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-    is_moderator = role and role.name in ("moderator", "admin")
-
-    if not is_moderator:
-        raise HTTPException(status_code=403, detail="Only moderators can update complaints")
 
     dump = complaint_data.model_dump(exclude_unset=True)
     for field, value in dump.items():
@@ -149,17 +140,15 @@ async def update_complaint(
 async def delete_complaint(
     complaint_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
     result = await db.execute(select(Complaint).where(Complaint.id == complaint_id))
     complaint = result.scalar_one_or_none()
     if not complaint:
         raise HTTPException(status_code=404, detail="Complaint not found")
 
-    from app.models import Role
-    role_result = await db.execute(select(Role).where(Role.id == current_user.role_id))
-    role = role_result.scalar_one_or_none()
-    is_admin = role and role.name == "admin"
+    role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
+    is_admin = role_name == "admin"
 
     if not is_admin and complaint.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to delete this complaint")

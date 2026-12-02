@@ -1,12 +1,12 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models import Like, UserArticle, User, UserArticleStatus
 from app.schemas import LikeCreate, LikeResponse
-from app.api.auth import get_current_active_user
+from app.api.deps import require_authorized, get_user_with_role
 
 router = APIRouter(prefix="/likes", tags=["Likes"])
 
@@ -15,13 +15,14 @@ router = APIRouter(prefix="/likes", tags=["Likes"])
 async def create_like(
     like_data: LikeCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
     # Verify article exists and is published
     article_result = await db.execute(
         select(UserArticle).where(
             UserArticle.id == like_data.user_article_id,
-            UserArticle.status == UserArticleStatus.APPROVED
+            UserArticle.status == UserArticleStatus.APPROVED,
+            UserArticle.deleted_at.is_(None)
         )
     )
     article = article_result.scalar_one_or_none()
@@ -51,7 +52,7 @@ async def create_like(
 async def delete_like(
     article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
     result = await db.execute(
         select(Like).where(
@@ -72,8 +73,8 @@ async def delete_like(
 async def get_like_count(
     article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_user_with_role)] = None,
 ):
-    from sqlalchemy import func
     result = await db.execute(
         select(func.count(Like.id)).where(Like.user_article_id == article_id)
     )
@@ -85,7 +86,7 @@ async def get_like_count(
 async def get_my_like(
     article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_active_user)],
+    current_user: Annotated[User, Depends(require_authorized)],
 ):
     result = await db.execute(
         select(Like).where(

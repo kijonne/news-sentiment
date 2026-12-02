@@ -11,6 +11,7 @@ from app.schemas import (
     CategoryResponse,
     CategoryListResponse,
 )
+from app.api.deps import require_authorized, require_admin
 
 router = APIRouter(prefix="/categories", tags=["Categories"])
 
@@ -21,6 +22,7 @@ async def list_categories(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     search: str | None = Query(default=None, max_length=100),
+    current_user: Annotated = Depends(require_authorized),
 ):
     base = select(Category)
     if search:
@@ -48,6 +50,7 @@ async def list_categories(
 async def get_category(
     category_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_authorized),
 ):
     result = await db.execute(select(Category).where(Category.id == category_id))
     category = result.scalar_one_or_none()
@@ -60,6 +63,7 @@ async def get_category(
 async def create_category(
     data: CategoryCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     existing = (await db.execute(select(Category).where(Category.slug == data.slug))).scalar_one_or_none()
     if existing:
@@ -79,6 +83,7 @@ async def update_category(
     category_id: int,
     data: CategoryUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     result = await db.execute(select(Category).where(Category.id == category_id))
     category = result.scalar_one_or_none()
@@ -106,6 +111,7 @@ async def update_category(
 async def delete_category(
     category_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     result = await db.execute(select(Category).where(Category.id == category_id))
     category = result.scalar_one_or_none()
