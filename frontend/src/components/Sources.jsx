@@ -54,11 +54,11 @@ const statusTone = (score) => {
 
 const StatCard = ({ label, value, valueClassName, subtext }) => (
   <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] p-5">
-    <p className="text-[12px] font-normal text-[var(--text-secondary)]">{label}</p>
-    <p className="mt-2.5 font-mono text-[32px] font-normal leading-[1.15] tabular-nums {valueClassName}">
+    <p className="text-[13px] font-medium text-[var(--text-muted)]">{label}</p>
+    <p className={`mt-2.5 text-[34px] font-bold leading-none tracking-tight ${valueClassName}`}>
       {value}
     </p>
-    {subtext && <p className="mt-1 text-[11px] leading-[16px] text-[var(--text-muted)]">{subtext}</p>}
+    {subtext && <p className="mt-3 text-[11px] leading-[16px] text-[var(--text-muted)]">{subtext}</p>}
   </div>
 )
 
@@ -396,12 +396,12 @@ const Sources = () => {
 
       {/* Source statistics */}
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Все источники" value={formatNumber(summary.total_sources)} valueClassName="text-[#B4A0FF]" />
-        <StatCard label="Активных" value={formatNumber(summary.active_sources)} valueClassName="text-[#45D694]" />
+        <StatCard label="Все источники" value={formatNumber(summary.total_sources)} valueClassName="text-[var(--brand-bright)]" />
+        <StatCard label="Активных" value={formatNumber(summary.active_sources)} valueClassName="text-[var(--positive)]" />
         <StatCard
           label="Статей"
           value={formatNumber(summary.total_articles)}
-          valueClassName="text-[#F07A88]"
+          valueClassName="text-[var(--negative)]"
           subtext="за выбранный период"
         />
         <StatCard

@@ -1,4 +1,4 @@
-import { ShieldCheck, FileText, Mail, ExternalLink } from 'lucide-react';
+import { ShieldCheck, Mail } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -39,16 +39,6 @@ export default function Footer() {
             Контакты
           </a>
         </nav>
-
-        <a
-          href="https://t.me/moodnews_alerts_bot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg text-xs text-sky-600 transition-colors hover:text-sky-700"
-        >
-          <ExternalLink className="h-3 w-3" />
-          Telegram Bot
-        </a>
       </div>
     </footer>
   );

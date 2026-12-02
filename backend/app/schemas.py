@@ -131,7 +131,6 @@ class ProfileResponse(BaseModel):
     privacyPolicyVersion: str = ""
     termsAccepted: bool = False
     termsVersion: str = ""
-    telegramNotificationsEnabled: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -701,7 +700,6 @@ class ConsentDocumentStatus(BaseModel):
 class ConsentStatusResponse(BaseModel):
     privacy_policy: ConsentDocumentStatus
     terms: ConsentDocumentStatus
-    telegram_notifications: bool = False
 
 
 class ConsentLogEntry(BaseModel):
