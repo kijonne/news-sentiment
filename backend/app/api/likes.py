@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import Like, UserArticle
+from app.models import Like, UserArticle, User, UserArticleStatus
 from app.schemas import LikeCreate, LikeResponse
 from app.api.auth import get_current_active_user
 
@@ -21,7 +21,7 @@ async def create_like(
     article_result = await db.execute(
         select(UserArticle).where(
             UserArticle.id == like_data.user_article_id,
-            UserArticle.status == UserArticle.APPROVED
+            UserArticle.status == UserArticleStatus.APPROVED
         )
     )
     article = article_result.scalar_one_or_none()

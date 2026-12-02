@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import Comment, UserArticle
+from app.models import Comment, UserArticle, User, UserArticleStatus
 from app.schemas import CommentCreate, CommentUpdate, CommentResponse, CommentListResponse
 from app.api.auth import get_current_active_user
 
@@ -59,7 +59,7 @@ async def create_comment(
     article_result = await db.execute(
         select(UserArticle).where(
             UserArticle.id == comment_data.user_article_id,
-            UserArticle.status == UserArticle.APPROVED
+            UserArticle.status == UserArticleStatus.APPROVED
         )
     )
     article = article_result.scalar_one_or_none()

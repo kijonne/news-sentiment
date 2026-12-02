@@ -1,7 +1,7 @@
 from datetime import datetime, date
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from app.models import SentimentLabel, UserArticleType, UserArticleStatus, ComplaintStatus, MarketCategory
+from app.models import SentimentLabel, UserArticleType, UserArticleStatus, ComplaintStatus
 
 
 class CommunityPostBase(BaseModel):
@@ -103,9 +103,8 @@ class UserInDB(UserBase):
     id: int
     name: Optional[str] = None
     avatar_url: Optional[str] = None
-    role: str = "analyst"
+    role_id: int
     is_active: bool
-    is_superuser: bool
     created_at: datetime
     privacy_policy_accepted: bool = False
     privacy_policy_version: str = ""
@@ -113,13 +112,12 @@ class UserInDB(UserBase):
     terms_accepted: bool = False
     terms_version: str = ""
     terms_accepted_at: Optional[datetime] = None
-    telegram_notifications_enabled: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class UserResponse(UserInDB):
-    pass
+    role: str = "authorized"
 
 
 class ProfileResponse(BaseModel):
@@ -730,56 +728,6 @@ class TelegramConsentUpdate(BaseModel):
 
 class ConsentWithdrawRequest(BaseModel):
     consent_type: str = Field(..., pattern=r"^[a-z_]+$")
-
-
-# ============================================================
-# MARKET SCHEMAS (legacy - keep for compatibility)
-# ============================================================
-
-class MarketObservationItem(BaseModel):
-    observed_at: datetime
-    value: float
-    fetched_at: Optional[datetime] = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class MarketIndicatorItem(BaseModel):
-    symbol: str
-    display_name: str
-    category: MarketCategory
-    unit: Optional[str] = None
-    currency: Optional[str] = None
-    latest_value: Optional[float] = None
-    latest_observed_at: Optional[datetime] = None
-    fetched_at: Optional[datetime] = None
-    change_abs: Optional[float] = None
-    change_pct: Optional[float] = None
-    source_name: str
-    source_url: Optional[str] = None
-    is_official: bool = True
-    is_available: bool = True
-    error_message: Optional[str] = None
-    history: list[MarketObservationItem] = []
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class MarketOverviewResponse(BaseModel):
-    items: list[MarketIndicatorItem]
-    updated_at: datetime
-
-
-class MarketHistoryResponse(BaseModel):
-    symbol: str
-    display_name: str
-    category: MarketCategory
-    unit: Optional[str] = None
-    currency: Optional[str] = None
-    source_name: str
-    source_url: Optional[str] = None
-    observations: list[MarketObservationItem]
-    period: str
 
 
 # Forward reference resolution

@@ -51,7 +51,7 @@ class Role(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
 
-    users: Mapped[list["User"]] = relationship(back_populates="role", lazy="selectin")
+    users: Mapped[list["User"]] = relationship(back_populates="role_rel", lazy="selectin")
 
 
 class User(Base):
@@ -83,15 +83,15 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    role: Mapped["Role"] = relationship(back_populates="users", lazy="selectin")
+    role_rel: Mapped["Role"] = relationship(back_populates="users", lazy="selectin")
     articles: Mapped[list["Article"]] = relationship(back_populates="author", lazy="selectin")
     consent_logs: Mapped[list["ConsentLog"]] = relationship(back_populates="user", lazy="selectin")
     user_articles: Mapped[list["UserArticle"]] = relationship(back_populates="author", lazy="selectin", foreign_keys="UserArticle.author_id")
     moderated_articles: Mapped[list["UserArticle"]] = relationship(back_populates="moderator", lazy="selectin", foreign_keys="UserArticle.moderator_id")
     comments: Mapped[list["Comment"]] = relationship(back_populates="user", lazy="selectin")
     likes: Mapped[list["Like"]] = relationship(back_populates="user", lazy="selectin")
-    complaints: Mapped[list["Complaint"]] = relationship(back_populates="user", lazy="selectin")
-    moderated_complaints: Mapped[list["Complaint"]] = relationship(back_populates="moderator", lazy="selectin")
+    complaints: Mapped[list["Complaint"]] = relationship(back_populates="user", lazy="selectin", foreign_keys="Complaint.user_id")
+    moderated_complaints: Mapped[list["Complaint"]] = relationship(back_populates="moderator", lazy="selectin", foreign_keys="Complaint.moderator_id")
 
     @property
     def name(self) -> str | None:
@@ -124,6 +124,10 @@ class User(Base):
     @property
     def termsAcceptedAt(self) -> datetime | None:
         return self.terms_accepted_at
+
+    @property
+    def role(self) -> str:
+        return self.role_rel.name if self.role_rel else "authorized"
 
 
 class ConsentLog(Base):
@@ -336,10 +340,10 @@ class Complaint(Base):
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    user: Mapped["User"] = relationship(back_populates="complaints", lazy="selectin")
+    user: Mapped["User"] = relationship(back_populates="complaints", lazy="selectin", foreign_keys=[user_id])
     article: Mapped["Article | None"] = relationship(lazy="selectin")
     user_article: Mapped["UserArticle | None"] = relationship(back_populates="complaints", lazy="selectin")
-    moderator: Mapped["User | None"] = relationship(back_populates="moderated_complaints", lazy="selectin")
+    moderator: Mapped["User | None"] = relationship(back_populates="moderated_complaints", lazy="selectin", foreign_keys=[moderator_id])
 
     __table_args__ = (
         CheckConstraint("((article_id IS NOT NULL)::int + (user_article_id IS NOT NULL)::int) = 1", name="complaints_one_target_check"),

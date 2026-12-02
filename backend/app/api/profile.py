@@ -29,8 +29,8 @@ def get_avatar_path(filename: str) -> str:
 def _build_profile_response(user: User) -> ProfileResponse:
     """Build ProfileResponse with role name from role_id."""
     role_name = "authorized"
-    if user.role:
-        role_name = user.role.name
+    if user.role_rel:
+        role_name = user.role_rel.name
     return ProfileResponse(
         id=user.id,
         name=user.name,
@@ -49,7 +49,7 @@ async def get_profile(
     # Reload user with role relationship
     result = await db.execute(
         select(User)
-        .options(selectinload(User.role))
+        .options(selectinload(User.role_rel))
         .where(User.id == current_user.id)
     )
     user = result.scalar_one()

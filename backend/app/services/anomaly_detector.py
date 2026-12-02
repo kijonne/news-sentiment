@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -9,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models import Article, NewsSource
-from app.services.telegram import send_telegram_alert
 
 logger = logging.getLogger(__name__)
 
@@ -32,10 +30,10 @@ class PeriodStats:
 
 
 async def check_anomalies(db: AsyncSession) -> None:
-    """Check for sentiment anomalies and send Telegram alerts if found.
+    """Check for sentiment anomalies and log them.
 
     Compares recent sentiment (last ANALYSIS_PERIOD_DAYS) with the previous
-    period of equal length. Sends alerts for:
+    period of equal length. Logs warnings for:
     1. Sharp increase in negative sentiment (percentage)
     2. Sharp drop in overall sentiment index
 
@@ -43,11 +41,6 @@ async def check_anomalies(db: AsyncSession) -> None:
         db: Active async database session.
     """
     global _last_alert_time
-
-    # Check if Telegram is configured
-    settings = get_settings()
-    if not settings.TELEGRAM_BOT_TOKEN or not settings.TELEGRAM_CHAT_ID:
-        return
 
     # Cooldown check
     if _last_alert_time is not None:
@@ -76,11 +69,11 @@ async def check_anomalies(db: AsyncSession) -> None:
 
             if neg_change_pct > NEGATIVE_SPIKE_THRESHOLD and neg_change > 0:
                 alerts.append(
-                    f"⚠️ <b>Негативный всплеск!</b>\n"
-                    f"Негативных статей выросло на <b>{round(neg_change_pct * 100)}%</b>\n"
-                    f"Было: {previous_articles.negative_count}, Стало: {current_articles.negative_count}\n"
-                    f"Источник: {current_articles.top_source}\n"
-                    f"Период: последние {ANALYSIS_PERIOD_DAYS} день"
+                    f"⚠️ Negative sentiment spike detected!\n"
+                    f"Negative articles increased by {round(neg_change_pct * 100)}%\n"
+                    f"Was: {previous_articles.negative_count}, Now: {current_articles.negative_count}\n"
+                    f"Top source: {current_articles.top_source}\n"
+                    f"Period: last {ANALYSIS_PERIOD_DAYS} day(s)"
                 )
 
             current_avg = current_articles.avg_score or 0
@@ -89,18 +82,16 @@ async def check_anomalies(db: AsyncSession) -> None:
                 avg_change = (current_avg - previous_avg) / abs(previous_avg)
                 if avg_change < -INDEX_DROP_THRESHOLD:
                     alerts.append(
-                        f"⚠️ <b>Резкое падение индекса тональности!</b>\n"
-                        f"Индекс упал до <b>{round(current_avg * 100)}</b>.\n"
-                        f"Изменение: {round(avg_change * 100)}%\n"
-                        f"Период: последние {ANALYSIS_PERIOD_DAYS} день\n"
-                        f"Проверьте ленту новостей!"
+                        f"⚠️ Sharp sentiment index drop!\n"
+                        f"Index dropped to {round(current_avg * 100)}.\n"
+                        f"Change: {round(avg_change * 100)}%\n"
+                        f"Period: last {ANALYSIS_PERIOD_DAYS} day(s)\n"
+                        f"Check the news feed!"
                     )
 
         for alert in alerts:
-            success = await send_telegram_alert(alert)
-            if success:
-                _last_alert_time = datetime.utcnow()
-            await asyncio.sleep(2)
+            logger.warning(alert)
+            _last_alert_time = datetime.utcnow()
 
     except Exception as e:
         logger.error(f"Error checking anomalies: {e}")
@@ -146,7 +137,7 @@ async def _get_period_stats(
         .limit(1)
     )
     top_source = source_result.scalar_one_or_none()
-    top_source_name = top_source[0] if top_source else "Неизвестно"
+    top_source_name = top_source[0] if top_source else "Unknown"
 
     return PeriodStats(
         total=total,
