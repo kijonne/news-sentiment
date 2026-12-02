@@ -16,7 +16,11 @@ export default function LoginPage({ onSwitchToRegister }) {
     try {
       await login(email.trim(), password)
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Неверный email или пароль')
+      if (err?.code === 'ECONNREFUSED' || err?.message?.includes('Network Error') || err?.message?.includes('ECONNREFUSED')) {
+        setError('Сервер недоступен. Подождите, пока бэкенд полностью запустится, и попробуйте снова.')
+      } else {
+        setError(err?.response?.data?.detail || 'Неверный email или пароль')
+      }
     } finally {
       setLoading(false)
     }

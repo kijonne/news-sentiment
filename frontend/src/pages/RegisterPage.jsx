@@ -52,7 +52,11 @@ export default function RegisterPage({ onSwitchToLogin }) {
         '1.0'
       );
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Регистрация не удалась');
+      if (err?.code === 'ECONNREFUSED' || err?.message?.includes('Network Error') || err?.message?.includes('ECONNREFUSED')) {
+        setError('Сервер недоступен. Подождите, пока бэкенд полностью запустится, и попробуйте снова.');
+      } else {
+        setError(err?.response?.data?.detail || 'Регистрация не удалась');
+      }
     } finally {
       setLoading(false);
     }
