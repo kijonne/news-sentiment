@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { format, formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
@@ -64,6 +64,7 @@ const NewsCard = ({ article }) => {
   const sentiment = getArticleSentiment(article)
   const publishedAt = getPublishedDate(article)
   const title = article?.title || 'Без названия'
+  const articleUrl = article?.url
   const topic = getTopicTag(title)
 
   return (
@@ -86,13 +87,15 @@ const NewsCard = ({ article }) => {
             ) : null}
           </div>
 
-          {article?.id ? (
-            <Link
-              to={`/news/${article.id}`}
+          {articleUrl ? (
+            <a
+              href={articleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="mt-2.5 block text-[17px] font-semibold leading-snug text-[var(--text-primary)] transition-colors hover:text-[var(--brand-bright)]"
             >
               {title}
-            </Link>
+            </a>
           ) : (
             <h3 className="mt-2.5 text-[17px] font-semibold leading-snug text-[var(--text-primary)]">
               {title}
