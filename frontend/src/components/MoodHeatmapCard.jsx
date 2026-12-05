@@ -77,8 +77,7 @@ export default function MoodHeatmapCard({ days, cells, loading }) {
           Недостаточно данных за выбранный период
         </div>
       ) : (
-        <div className="mt-4 w-full max-w-full overflow-x-auto">
-          <div className="min-w-[560px] sm:min-w-[620px]">
+        <div className="mt-4 w-full overflow-x-auto">
             <div className="flex gap-1.5">
               <div className="w-[44px] shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
                 Часы
@@ -130,7 +129,6 @@ export default function MoodHeatmapCard({ days, cells, loading }) {
                 })}
               </div>
             ))}
-          </div>
         </div>
       )}
 

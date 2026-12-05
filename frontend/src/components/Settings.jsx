@@ -225,6 +225,7 @@ export default function Settings() {
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [exportLoading, setExportLoading] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [previousTheme, setPreviousTheme] = useState(theme)
 
   /* ----------------------------- data ----------------------------- */
 
@@ -292,6 +293,14 @@ export default function Settings() {
       }))
     }
   }, [user])
+
+  useEffect(() => {
+    if (previousTheme !== theme) {
+      const themeLabels = { dark: 'тёмную', light: 'светлую', system: 'системную' }
+      toast.push(`Тема изменена на ${themeLabels[theme] ?? theme}`, 'info')
+    }
+    setPreviousTheme(theme)
+  }, [theme, previousTheme, toast])
 
   const handle2FAToggle = async (value) => {
     setTwoFactor(value)
