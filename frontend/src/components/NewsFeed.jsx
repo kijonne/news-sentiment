@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { format, formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
@@ -206,7 +206,26 @@ export default function NewsFeed({
   onPageChange = () => {},
 }) {
   const [openPanel, setOpenPanel] = useState(null)
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const items = Array.isArray(articles) ? articles : []
+
+  const hasActiveFilters = Boolean(
+    filters?.sentiment ||
+    filters?.sourceId ||
+    filters?.categoryId ||
+    searchParams.get('category') ||
+    searchParams.get('q')
+  )
+
+  const handleClearFilters = useCallback(() => {
+    onFiltersChange({ ...(filters || {}), sentiment: '', sourceId: '' })
+    onPageChange(1)
+    const next = new URLSearchParams(searchParams)
+    next.delete('category')
+    next.delete('q')
+    navigate(next.toString() ? `/?${next.toString()}` : '/', { replace: true })
+  }, [navigate, onFiltersChange, onPageChange, filters, searchParams])
 
   const hasFilters = Boolean(filters?.sentiment || filters?.sourceId)
   const rangeStart = total > 0 ? (page - 1) * pageSize + 1 : 0
@@ -238,55 +257,67 @@ export default function NewsFeed({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            onFiltersChange({ sentiment: '', sourceId: '' })
-            setOpenPanel(null)
-          }}
-          aria-pressed={!hasFilters}
-          className={chipClass(!hasFilters)}
-        >
-          <LayoutList aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
-          Все новости
-        </button>
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onFiltersChange({ sentiment: '', sourceId: '' })
+              setOpenPanel(null)
+            }}
+            aria-pressed={!hasFilters}
+            className={chipClass(!hasFilters)}
+          >
+            <LayoutList aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
+            Все новости
+          </button>
 
-        <button
-          type="button"
-          onClick={() => togglePanel('sentiment')}
-          aria-expanded={openPanel === 'sentiment'}
-          aria-controls="news-panel-sentiment"
-          aria-pressed={Boolean(filters?.sentiment)}
-          className={chipClass(Boolean(filters?.sentiment))}
-        >
-          <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
-          Тональность
-        </button>
+          <button
+            type="button"
+            onClick={() => togglePanel('sentiment')}
+            aria-expanded={openPanel === 'sentiment'}
+            aria-controls="news-panel-sentiment"
+            aria-pressed={Boolean(filters?.sentiment)}
+            className={chipClass(Boolean(filters?.sentiment))}
+          >
+            <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
+            Тональность
+          </button>
 
-        <button
-          type="button"
-          onClick={() => togglePanel('source')}
-          aria-expanded={openPanel === 'source'}
-          aria-controls="news-panel-source"
-          aria-pressed={Boolean(filters?.sourceId)}
-          className={chipClass(Boolean(filters?.sourceId))}
-        >
-          <Filter aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
-          Источник
-        </button>
+          <button
+            type="button"
+            onClick={() => togglePanel('source')}
+            aria-expanded={openPanel === 'source'}
+            aria-controls="news-panel-source"
+            aria-pressed={Boolean(filters?.sourceId)}
+            className={chipClass(Boolean(filters?.sourceId))}
+          >
+            <Filter aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
+            Источник
+          </button>
 
-        <button
-          type="button"
-          onClick={() => togglePanel('sort')}
-          aria-expanded={openPanel === 'sort'}
-          aria-controls="news-panel-sort"
-          aria-pressed={sort !== 'newest'}
-          className={chipClass(sort !== 'newest')}
-        >
-          <Tag aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
-          Фильтры
-        </button>
+          <button
+            type="button"
+            onClick={() => togglePanel('sort')}
+            aria-expanded={openPanel === 'sort'}
+            aria-controls="news-panel-sort"
+            aria-pressed={sort !== 'newest'}
+            className={chipClass(sort !== 'newest')}
+          >
+            <Tag aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
+            Фильтры
+          </button>
+        </div>
+        {hasActiveFilters ? (
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            aria-label="Очистить все фильтры"
+            className="ml-auto flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-active)] hover:text-[var(--text-primary)] sm:ml-0"
+          >
+            Очистить фильтры
+          </button>
+        ) : null}
       </div>
 
       {openPanel === 'sentiment' && (
