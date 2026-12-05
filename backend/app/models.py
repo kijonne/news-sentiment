@@ -90,6 +90,7 @@ class User(Base):
     moderated_articles: Mapped[list["UserArticle"]] = relationship(back_populates="moderator", lazy="selectin", foreign_keys="UserArticle.moderator_id")
     comments: Mapped[list["Comment"]] = relationship(back_populates="user", lazy="selectin")
     likes: Mapped[list["Like"]] = relationship(back_populates="user", lazy="selectin")
+    favorites: Mapped[list["Favorite"]] = relationship(back_populates="user", lazy="selectin", cascade="all, delete-orphan")
     complaints: Mapped[list["Complaint"]] = relationship(back_populates="user", lazy="selectin", foreign_keys="Complaint.user_id")
     moderated_complaints: Mapped[list["Complaint"]] = relationship(back_populates="moderator", lazy="selectin", foreign_keys="Complaint.moderator_id")
 
@@ -238,6 +239,8 @@ class UserArticle(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     url: Mapped[str | None] = mapped_column(String(1000), unique=True, nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    tags: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     type: Mapped[UserArticleType] = mapped_column(
         Enum(UserArticleType, name="user_article_type", create_constraint=False), nullable=False
@@ -272,6 +275,7 @@ class UserArticle(Base):
     category: Mapped["Category | None"] = relationship(back_populates="user_articles", lazy="selectin")
     comments: Mapped[list["Comment"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
     likes: Mapped[list["Like"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
+    favorites: Mapped[list["Favorite"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
     complaints: Mapped[list["Complaint"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
     sentiment_analyses: Mapped[list["SentimentAnalysis"]] = relationship(back_populates="user_article", lazy="selectin", cascade="all, delete-orphan")
 
@@ -280,6 +284,16 @@ class UserArticle(Base):
         CheckConstraint("sentiment_score IS NULL OR (sentiment_score >= -1 AND sentiment_score <= 1)", name="user_articles_sentiment_score_check"),
         CheckConstraint("sentiment_confidence IS NULL OR (sentiment_confidence >= 0 AND sentiment_confidence <= 1)", name="user_articles_sentiment_confidence_check"),
     )
+
+    @property
+    def likes_count(self) -> int:
+        return len(self.likes) if self.likes is not None else 0
+
+    @property
+    def comments_count(self) -> int:
+        if not self.comments:
+            return 0
+        return sum(1 for c in self.comments if c.deleted_at is None)
 
 
 class Comment(Base):
@@ -302,6 +316,10 @@ class Comment(Base):
     user: Mapped["User"] = relationship(back_populates="comments", lazy="selectin")
     user_article: Mapped["UserArticle"] = relationship(back_populates="comments", lazy="selectin")
 
+    @property
+    def author(self) -> "User":
+        return self.user
+
 
 class Like(Base):
     __tablename__ = "likes"
@@ -315,6 +333,21 @@ class Like(Base):
 
     __table_args__ = (
         Index("ix_likes_user_article_id", "user_article_id"),
+    )
+
+
+class Favorite(Base):
+    __tablename__ = "favorites"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_article_id: Mapped[int] = mapped_column(ForeignKey("user_articles.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    user: Mapped["User"] = relationship(back_populates="favorites", lazy="selectin")
+    user_article: Mapped["UserArticle"] = relationship(back_populates="favorites", lazy="selectin")
+
+    __table_args__ = (
+        Index("ix_favorites_user_article_id", "user_article_id"),
     )
 
 

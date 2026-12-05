@@ -12,6 +12,9 @@ import {
   X,
 } from 'lucide-react'
 import { useSourcesPage } from '../hooks/useSourcesPage'
+import { useAuth } from '../hooks/useAuth'
+import { useToast } from './ToastProvider'
+import Modal from './Modal'
 import { formatNumber } from '../utils/format'
 
 const FILTERS = [
@@ -92,7 +95,7 @@ function ActionMenu({ position, source, onClose, onToggle, onEdit, onDelete }) {
             onClick={(event) => { event.preventDefault(); onEdit(source) }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] text-[var(--text-secondary)]"
           >
-            <Edit2 className="h-4 w-4 mr-2" strokeWidth={1.5} />
+            <Edit2 aria-hidden="true" className="h-4 w-4 mr-2" strokeWidth={1.5} />
             Редактировать
           </button>
           <button
@@ -100,7 +103,7 @@ function ActionMenu({ position, source, onClose, onToggle, onEdit, onDelete }) {
             onClick={(event) => { event.preventDefault(); onDelete(source.id) }}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--bg-card-hover)] hover:text-[#F07A88] text-[var(--text-secondary)]"
           >
-            <Trash2 className="h-4 w-4 mr-2" strokeWidth={1.5} />
+            <Trash2 aria-hidden="true" className="h-4 w-4 mr-2" strokeWidth={1.5} />
             Удалить
           </button>
           <button
@@ -108,7 +111,7 @@ function ActionMenu({ position, source, onClose, onToggle, onEdit, onDelete }) {
             onClick={onClose}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--bg-card-hover)] text-[var(--text-muted)]"
           >
-            <X className="h-3 w-3" /> Отмена
+            <X aria-hidden="true" className="h-3 w-3" /> Отмена
           </button>
         </div>
       )
@@ -139,80 +142,72 @@ function EditDialog({ source, open, onClose, onSave, submitting }) {
     })
   }
 
-  if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div
-        className="relative rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl p-6 w-full max-w-md"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 className="text-[15px] font-normal text-[var(--text-primary)] mb-1">Редактировать источник</h2>
-        <p className="text-[11px] text-[var(--text-muted)] mb-4">Измените название и адрес источника.</p>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex flex-col gap-2">
-            <label className="text-[12px] text-[var(--text-secondary)]">Название</label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              className="h-[44px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-primary)] px-3 text-[13px] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
-            />
-            {errors.name && <p className="text-[11px] text-[#F07A88]">{errors.name}</p>}
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Редактировать источник"
+      description="Измените название и адрес источника."
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-3 py-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-hover)]"
+          >
+            Отмена
+          </button>
+          <button
+            type="submit"
+            form="edit-source-form"
+            disabled={submitting}
+            className="rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 py-2 text-[13px] text-white transition-colors disabled:opacity-50 disabled:pointer-events-none"
+          >
+            Сохранить
+          </button>
+        </>
+      }
+    >
+      <form id="edit-source-form" onSubmit={handleSubmit} className="space-y-3">
+        <div className="flex flex-col gap-2">
+          <label className="text-[12px] text-[var(--text-secondary)]">Название</label>
+          <input
+            type="text"
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+            className="h-[44px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-primary)] px-3 text-[13px] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
+          />
+          {errors.name && <p className="text-[11px] text-[#F07A88]">{errors.name}</p>}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label className="text-[12px] text-[var(--text-secondary)]">Адрес RSS</label>
+          <input
+            type="text"
+            value={form.url}
+            onChange={(event) => setForm({ ...form, url: event.target.value })}
+            className="h-[44px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-primary)] px-3 text-[13px] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40 placeholder:text-[var(--text-muted)]"
+          />
+          {errors.url && <p className="text-[11px] text-[#F07A88]">{errors.url}</p>}
+        </div>
+        {formError && (
+          <div className="rounded-lg border border-[#F07A88]/50 bg-[#311C24]/40 px-3 py-2 text-[11px] text-[#F07A88]">
+            {formError}
           </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-[12px] text-[var(--text-secondary)]">Адрес RSS</label>
-            <input
-              type="text"
-              value={form.url}
-              onChange={(event) => setForm({ ...form, url: event.target.value })}
-              className="h-[44px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-primary)] px-3 text-[13px] text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40 placeholder:text-[var(--text-muted)]"
-            />
-            {errors.url && <p className="text-[11px] text-[#F07A88]">{errors.url}</p>}
-          </div>
-          {formError && (
-            <div className="rounded-lg border border-[#F07A88]/50 bg-[#311C24]/40 px-3 py-2 text-[11px] text-[#F07A88]">
-              {formError}
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg px-3 py-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-hover)]"
-            >
-              Отмена
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 py-2 text-[13px] text-white transition-colors disabled:opacity-50 disabled:pointer-events-none"
-            >
-              Сохранить
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        )}
+      </form>
+    </Modal>
   )
 }
 
 function DeleteDialog({ source, open, onClose, onConfirm, submitting }) {
-  if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div
-        className="relative rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl p-6 w-full max-w-md"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 className="text-[15px] font-normal text-[var(--text-primary)] mb-1">
-          Удалить источник?
-        </h2>
-        <p className="text-[11px] text-[var(--text-muted)] mb-4">
-          Статьи источника {source.name} не будут удалены, но источник больше не будет доступен.
-        </p>
-        <div className="flex justify-end gap-2">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Удалить источник?"
+      description={`Статьи источника ${source.name} не будут удалены, но источник больше не будет доступен.`}
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
@@ -228,13 +223,16 @@ function DeleteDialog({ source, open, onClose, onConfirm, submitting }) {
           >
             Удалить
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   )
 }
 
 const Sources = () => {
+  const { user } = useAuth()
+  const toast = useToast()
+  const isAdmin = user?.role === 'admin'
   const {
     sources,
     summary,
@@ -289,8 +287,14 @@ const Sources = () => {
 
   const handleToggle = useCallback((id) => {
     setMenu(null)
+    const source = sources.find((item) => item.id === id)
     toggleSource(id)
-  }, [toggleSource])
+      .then(() => {
+        const willActivate = !source?.is_active
+        toast.push(willActivate ? 'Источник активирован' : 'Источник приостановлен', 'success')
+      })
+      .catch(() => {})
+  }, [sources, toggleSource, toast])
 
   const handleEdit = (source) => {
     setMenu(null)
@@ -305,7 +309,15 @@ const Sources = () => {
   const handleDeleteConfirm = () => {
     if (!deleteTarget) return
     setDeleteSubmitting(true)
-    deleteSource(deleteTarget.id).finally(() => setDeleteSubmitting(false))
+    deleteSource(deleteTarget.id)
+      .then(() => {
+        toast.push('Источник удалён', 'success')
+        setDeleteTarget(null)
+      })
+      .catch((err) => {
+        toast.push(err?.message || 'Не удалось удалить источник', 'error')
+      })
+      .finally(() => setDeleteSubmitting(false))
   }
 
   const handleAddSubmit = useCallback(
@@ -330,23 +342,30 @@ const Sources = () => {
           setAddForm({ name: '', url: '' })
           setAddErrors({})
           nameInputRef.current?.focus()
+          toast.push('Источник добавлен', 'success')
         })
         .catch((err) => {
           setAddFormError(err.message || 'Не удалось добавить источник')
         })
         .finally(() => setAddSubmitting(false))
     },
-    [addForm, createSource],
+    [addForm, createSource, toast],
   )
 
   const handleEditSave = useCallback(
     (name, url) => {
       setEditSubmitting(true)
       updateSource(editTarget.id, { name, url })
-        .then(() => setEditTarget(null))
+        .then(() => {
+          setEditTarget(null)
+          toast.push('Источник обновлён', 'success')
+        })
+        .catch((err) => {
+          toast.push(err?.message || 'Не удалось обновить источник', 'error')
+        })
         .finally(() => setEditSubmitting(false))
     },
-    [editTarget, updateSource],
+    [editTarget, updateSource, toast],
   )
 
   const isInactiveMode = filterMode === 'inactive'
@@ -375,19 +394,21 @@ const Sources = () => {
             Подключайте и настраивайте источники для анализа настроения новостей.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            document
-              .getElementById('add-source-panel')
-              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            setTimeout(() => nameInputRef.current?.focus(), 300)
-          }}
-          className="shrink-0 inline-flex h-[44px] items-center justify-center gap-2 rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 text-[13px] text-white transition-colors hover:bg-[#6a4fd9] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
-        >
-          <Plus className="h-[15px] w-[15px]" />
-          Добавить источник
-        </button>
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => {
+              document
+                .getElementById('add-source-panel')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              setTimeout(() => nameInputRef.current?.focus(), 300)
+            }}
+            className="shrink-0 inline-flex h-[44px] items-center justify-center gap-2 rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 text-[13px] text-white transition-colors hover:bg-[#6a4fd9] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
+          >
+            <Plus aria-hidden="true" className="h-[15px] w-[15px]" />
+            Добавить источник
+          </button>
+        ) : null}
       </div>
 
       {warning && (
@@ -448,8 +469,8 @@ const Sources = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="mt-4 overflow-x-auto">
+        {/* Table (desktop) */}
+        <div className="mt-4 hidden overflow-x-auto md:block">
           <table className="min-w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--border)]">
@@ -530,7 +551,7 @@ const Sources = () => {
                           rel="noopener noreferrer"
                           className="mt-1 inline-flex items-center gap-1 text-[10px] text-[#7956FF] hover:underline"
                         >
-                          <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
+                          <ExternalLink aria-hidden="true" className="h-3 w-3" strokeWidth={1.5} />
                           RSS
                         </a>
                       )}
@@ -550,26 +571,108 @@ const Sources = () => {
                       {formatLastUpdate(source.last_article_at)}
                     </td>
                     <td className="h-[61px] px-0 text-right">
-                      <div className="relative inline-block">
-                        <button
-                          type="button"
-                          aria-label="Действия над источником"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            const rect = event.currentTarget.getBoundingClientRect()
-                            setMenu({ x: rect.left, y: rect.top - 8, source })
-                          }}
-                          className="h-[17px] w-[17px] shrink-0 rounded p-1 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)]"
-                        >
-                          <EllipsisVertical className="h-[17px] w-[17px]" strokeWidth={1.5} />
-                        </button>
-                      </div>
+                      {isAdmin ? (
+                        <div className="relative inline-block">
+                          <button
+                            type="button"
+                            aria-label="Действия над источником"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              const rect = event.currentTarget.getBoundingClientRect()
+                              setMenu({ x: rect.left, y: rect.top - 8, source })
+                            }}
+                            className="h-[17px] w-[17px] shrink-0 rounded p-1 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)]"
+                          >
+                            <EllipsisVertical aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.5} />
+                          </button>
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Cards (mobile) */}
+        <div className="mt-4 space-y-3 md:hidden">
+          {rows.length === 0 ? (
+            <p className="py-8 text-center text-[var(--text-muted)]">Источники не найдены</p>
+          ) : (
+            rows.map((source) => (
+              <div
+                key={source.id}
+                className="rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--mood-surface-3)]">
+                      <span className="font-bold text-[17px] text-[var(--text-primary)]">
+                        {initialsOf(source.name)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">{source.name}</p>
+                      <p className="text-[10px] text-[var(--text-muted)]">
+                        {source.country || source.language.toUpperCase()}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBadge active={source.is_active} />
+                </div>
+
+                <p className="mt-3 truncate text-[11px] text-[var(--text-secondary)]">{source.url}</p>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <p className="text-[10px] text-[var(--text-muted)]">Статей</p>
+                    <p className="font-mono text-[13px] text-[var(--text-primary)]">
+                      {formatNumber(source.articles_count)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--text-muted)]">Тон</p>
+                    <p className={`font-mono text-[12px] ${statusTone(source.avg_score)}`}>
+                      {formatScore(source.avg_score)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-[var(--text-muted)]">Обновлён</p>
+                    <p className="text-[10px] text-[var(--text-secondary)]">
+                      {formatLastUpdate(source.last_article_at)}
+                    </p>
+                  </div>
+                </div>
+
+                {isAdmin ? (
+                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(source.id)}
+                      className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)]"
+                    >
+                      {source.is_active ? 'Приостановить' : 'Активировать'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditTarget(source)}
+                      className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--text-secondary)]"
+                    >
+                      Редактировать
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(source)}
+                      className="rounded-lg border border-[#F07A88]/40 px-3 py-1.5 text-[11px] text-[#F07A88]"
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ))
+          )}
         </div>
 
         {/* Footer */}
@@ -594,7 +697,7 @@ const Sources = () => {
                     : 'border border-[var(--border)] bg-[var(--mood-surface-3)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }"
               >
-                <ChevronLeft className="h-3 w-3" strokeWidth={1.5} />
+                <ChevronLeft aria-hidden="true" className="h-3 w-3" strokeWidth={1.5} />
               </button>
               <button
                 type="button"
@@ -614,7 +717,7 @@ const Sources = () => {
                     : 'border border-[var(--border)] bg-[var(--mood-surface-3)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }"
               >
-                <ChevronRight className="h-3 w-3" strokeWidth={1.5} />
+                <ChevronRight aria-hidden="true" className="h-3 w-3" strokeWidth={1.5} />
               </button>
             </div>
           )}
@@ -622,7 +725,8 @@ const Sources = () => {
       </section>
 
       {/* Add source panel */}
-      <section id="add-source-panel" className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] p-[22px]">
+      {isAdmin ? (
+        <section id="add-source-panel" className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] p-[22px]">
         <div className="flex items-center gap-3 mb-1">
           <h2 className="text-[15px] font-normal text-[var(--text-primary)]">Добавить источник</h2>
           <p className="text-[11px] font-mono text-[var(--text-muted)]">
@@ -662,7 +766,7 @@ const Sources = () => {
             disabled={addSubmitting}
             className="shrink-0 h-[44px] rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 text-[13px] text-white transition-colors disabled:opacity-50 disabled:pointer-events-none hover:bg-[#6a4fd9] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
           >
-            <Plus className="h-[15px] w-[15px]" />
+            <Plus aria-hidden="true" className="h-[15px] w-[15px]" />
             Добавить
           </button>
         </form>
@@ -674,7 +778,8 @@ const Sources = () => {
         <p className="mt-3 text-[11px] text-[var(--text-muted)]">
           Поддерживаются сайты и RSS-каналы. По добавленным источникам собирается статистика тона и объёма публикаций.
         </p>
-      </section>
+        </section>
+      ) : null}
 
       {menu && <ActionMenu position={menu} source={menu.source} onClose={clearMenu} onToggle={handleToggle} onEdit={handleEdit} onDelete={handleRequestDelete} />}
       {editTarget && (

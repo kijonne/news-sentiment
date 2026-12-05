@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import api from './api'
 
 const AuthContext = createContext(null)
@@ -6,6 +7,8 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+  const location = useLocation()
 
   const fetchUser = useCallback(async () => {
     const token = localStorage.getItem('token')
@@ -15,19 +18,19 @@ export function AuthProvider({ children }) {
     }
     try {
       const response = await api.get('/profile', { timeout: 8000 })
-      console.log('[auth] fetchUser profile:', response.data)
       setUser(response.data)
     } catch (error) {
-      console.log('[auth] fetchUser /profile failed:', error.message)
+      // 401 обрабатывается перехватчиком api.js (сброс токена + событие).
+      if (error?.response?.status === 401) {
+        setUser(null)
+        return
+      }
       try {
         const response = await api.get('/auth/me', { timeout: 8000 })
-        console.log('[auth] fetchUser me:', response.data)
         setUser(response.data)
       } catch {
-        try {
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
-        } catch {}
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
         setUser(null)
       }
     } finally {
@@ -38,9 +41,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false
     const timeout = setTimeout(() => {
-      if (!cancelled) {
-        setLoading(false)
-      }
+      if (!cancelled) setLoading(false)
     }, 12000)
     fetchUser().finally(() => {
       cancelled = true
@@ -51,6 +52,18 @@ export function AuthProvider({ children }) {
       clearTimeout(timeout)
     }
   }, [fetchUser])
+
+  // Реакция на 401 из перехватчика: сбрасываем пользователя и уводим на login.
+  useEffect(() => {
+    const handler = () => {
+      setUser(null)
+      if (location.pathname !== '/login' && location.pathname !== '/register') {
+        navigate('/login', { replace: true })
+      }
+    }
+    window.addEventListener('auth:unauthorized', handler)
+    return () => window.removeEventListener('auth:unauthorized', handler)
+  }, [location.pathname, navigate])
 
   const login = async (email, password) => {
     const formData = new URLSearchParams()
@@ -89,13 +102,12 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     sessionStorage.setItem('logout_shown', '1')
-    window.location.reload()
+    setUser(null)
+    navigate('/login', { replace: true })
   }
 
   const updateProfile = async (data) => {
-    console.log('[auth] updateProfile:', data)
     const response = await api.put('/profile', data)
-    console.log('[auth] updateProfile response:', response.data)
     setUser(response.data)
     return response.data
   }
@@ -109,12 +121,10 @@ export function AuthProvider({ children }) {
   }
 
   const changePassword = async (oldPassword, newPassword) => {
-    console.log('[auth] changePassword:', { oldPassword: oldPassword.length, newPassword: newPassword.length })
     const response = await api.post('/auth/change-password', {
       old_password: oldPassword,
       new_password: newPassword,
     })
-    console.log('[auth] changePassword response:', response.data)
     return response.data
   }
 

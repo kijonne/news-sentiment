@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { useTheme } from '../hooks/useTheme.jsx'
 import api from '../hooks/api'
+import { useToast } from './ToastProvider'
+import Modal from './Modal'
 import {
   Check,
   ChevronDown,
@@ -128,7 +131,7 @@ function Select({ value, onChange, options, id, className = '' }) {
           </option>
         ))}
       </select>
-      <ChevronDown
+      <ChevronDown aria-hidden="true"
         className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
         strokeWidth={2}
       />
@@ -190,7 +193,8 @@ function Badge({ children, tone = 'neutral' }) {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
-export default function Settings({ onNavigate }) {
+export default function Settings() {
+  const navigate = useNavigate()
   const {
     user,
     logout,
@@ -199,10 +203,12 @@ export default function Settings({ onNavigate }) {
     changePassword: requestPasswordChange,
   } = useAuth()
   const { theme, setTheme } = useTheme()
+  const toast = useToast()
 
   const [profile, setProfile] = useState({ name: '', email: '', avatarUrl: null })
   const [profileState, setProfileState] = useState('idle')
   const [profileError, setProfileError] = useState('')
+  const [dataError, setDataError] = useState('')
   const fileInputRef = useRef(null)
 
   const [sources, setSources] = useState([])
@@ -234,8 +240,13 @@ export default function Settings({ onNavigate }) {
           email: data.email || '',
           avatarUrl: data.avatarUrl || null,
         })
+        setDataError('')
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (!active) return
+        if (error?.response?.status === 401) return
+        setDataError(error?.response?.data?.detail || 'Не удалось загрузить профиль')
+      })
     return () => {
       active = false
     }
@@ -249,7 +260,11 @@ export default function Settings({ onNavigate }) {
         if (!active) return
         setSourcesSummary(response.data)
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (!active) return
+        if (error?.response?.status === 401) return
+        setDataError((prev) => prev || 'Не удалось загрузить сводку по источникам')
+      })
     api
       .get('/sources', { params: { page: 1, page_size: 12 } })
       .then((response) => {
@@ -257,7 +272,11 @@ export default function Settings({ onNavigate }) {
         const items = response.data?.items || response.data?.sources || []
         setSources(items)
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (!active) return
+        if (error?.response?.status === 401) return
+        setDataError((prev) => prev || 'Не удалось загрузить источники')
+      })
     return () => {
       active = false
     }
@@ -297,9 +316,9 @@ export default function Settings({ onNavigate }) {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
+      toast.push('Данные экспортированы', 'success')
     } catch (err) {
-      console.error('Export failed:', err)
-      alert('Не удалось экспортировать данные')
+      toast.push('Не удалось экспортировать данные', 'error')
     } finally {
       setExportLoading(false)
     }
@@ -308,10 +327,10 @@ export default function Settings({ onNavigate }) {
   const handleDeleteAccount = async () => {
     try {
       await api.delete('/profile/account')
+      toast.push('Аккаунт деактивирован', 'info')
       logout()
     } catch (err) {
-      console.error('Delete account failed:', err)
-      alert('Не удалось удалить аккаунт')
+      toast.push(err?.response?.data?.detail || 'Не удалось удалить аккаунт', 'error')
     }
   }
 
@@ -346,6 +365,7 @@ export default function Settings({ onNavigate }) {
         }))
       }
       setProfileState('saved')
+      toast.push('Профиль сохранён', 'success')
       setTimeout(() => setProfileState('idle'), 2000)
     } catch (error) {
       setProfileError(
@@ -363,11 +383,12 @@ export default function Settings({ onNavigate }) {
       const data = await uploadAvatarRequest(formData)
       if (data?.avatarUrl) {
         setProfile((prev) => ({ ...prev, avatarUrl: data.avatarUrl }))
+        toast.push('Аватар обновлён', 'success')
       }
     } catch (error) {
-      setProfileError(
-        error?.response?.data?.detail || 'Не удалось загрузить изображение. Формат: JPG или PNG, до 2 МБ.'
-      )
+      const message = error?.response?.data?.detail || 'Не удалось загрузить изображение. Формат: JPG или PNG, до 2 МБ.'
+      setProfileError(message)
+      toast.push(message, 'error')
     }
   }
 
@@ -401,13 +422,26 @@ export default function Settings({ onNavigate }) {
         </div>
         <PrimaryButton onClick={saveProfile} disabled={profileState === 'saving'}>
           {profileState === 'saving' ? (
-            <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+            <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2.2} />
           ) : (
-            <Check className="h-4 w-4" strokeWidth={2.4} />
+            <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.4} />
           )}
           Сохранить изменения
         </PrimaryButton>
       </div>
+
+      {dataError ? (
+        <div className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs text-[var(--danger)]">
+          <span className="min-w-0 flex-1">{dataError}</span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="shrink-0 font-semibold underline"
+          >
+            Повторить
+          </button>
+        </div>
+      ) : null}
 
       {/* Cards */}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
@@ -434,7 +468,7 @@ export default function Settings({ onNavigate }) {
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-2 rounded-xl border border-[var(--primary-border)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-card-hover)]"
               >
-                <Plus className="h-4 w-4 text-[var(--brand-bright)]" strokeWidth={2.4} />
+                <Plus aria-hidden="true" className="h-4 w-4 text-[var(--brand-bright)]" strokeWidth={2.4} />
                 Загрузить фото
               </button>
               <p className="mt-2.5 text-xs text-[var(--text-muted)]">
@@ -476,7 +510,7 @@ export default function Settings({ onNavigate }) {
             <div className="flex items-end pb-2">
               {profile.email ? (
                 <Badge tone="success">
-                  <Check className="h-3 w-3" strokeWidth={3} />
+                  <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
                   Адрес подтверждён
                 </Badge>
               ) : null}
@@ -570,7 +604,7 @@ export default function Settings({ onNavigate }) {
 
           <button
             type="button"
-            onClick={() => onNavigate?.('Источники')}
+            onClick={() => navigate('/sources')}
             className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-80"
             style={{ color: BRAND_SOFT }}
           >
@@ -632,14 +666,14 @@ export default function Settings({ onNavigate }) {
 
           <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-2">
             <div className="flex items-center gap-3">
-              <Languages className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+              <Languages aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
               <div>
                 <p className="text-xs text-[var(--text-muted)]">Язык интерфейса</p>
                 <p className="text-sm text-[var(--text-primary)]">Русский</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Sun className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+              <Sun aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
               <div>
                 <p className="text-xs text-[var(--text-muted)]">Формат даты</p>
                 <p className="text-sm text-[var(--text-primary)]">ДД.ММ.ГГГГ</p>
@@ -653,7 +687,7 @@ export default function Settings({ onNavigate }) {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-card-active)]">
-                <KeyRound className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={2.2} />
+                <KeyRound aria-hidden="true" className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={2.2} />
               </span>
               <div>
                 <p className="text-sm font-medium text-[var(--text-primary)]">Пароль</p>
@@ -663,7 +697,7 @@ export default function Settings({ onNavigate }) {
               </div>
             </div>
             <GhostButton onClick={() => setPasswordOpen(true)}>
-              <Lock className="h-4 w-4" strokeWidth={2.2} />
+              <Lock aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
               Изменить пароль
             </GhostButton>
           </div>
@@ -681,7 +715,7 @@ export default function Settings({ onNavigate }) {
           <div className="mt-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <Smartphone className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
+                <Smartphone aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
                 <div>
                   <p className="text-[13px] font-medium text-[var(--text-primary)]">Текущий сеанс</p>
                   <p className="text-xs text-[var(--text-muted)]">
@@ -690,7 +724,7 @@ export default function Settings({ onNavigate }) {
                 </div>
               </div>
               <Badge tone="success">
-                <Check className="h-3 w-3" strokeWidth={3} />
+                <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
                 Это устройство
               </Badge>
             </div>
@@ -709,9 +743,9 @@ export default function Settings({ onNavigate }) {
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
             <GhostButton onClick={handleExportData} disabled={exportLoading}>
               {exportLoading ? (
-                <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+                <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2.2} />
               ) : (
-                <Download className="h-4 w-4" strokeWidth={2.2} />
+                <Download aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
               )}
               Экспорт моих данных
             </GhostButton>
@@ -719,7 +753,7 @@ export default function Settings({ onNavigate }) {
               onClick={logout}
               className="border-[var(--negative)]/30 text-[var(--negative)] hover:border-[var(--negative)]/60 hover:text-[var(--negative)]"
             >
-              <LogOut className="h-4 w-4" strokeWidth={2.2} />
+              <LogOut aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
               Выйти
             </GhostButton>
             <button
@@ -727,7 +761,7 @@ export default function Settings({ onNavigate }) {
               onClick={() => setDeleteConfirmOpen(true)}
               className="inline-flex items-center gap-2 text-sm font-medium text-[var(--negative)] transition-opacity hover:opacity-80"
             >
-              <Trash2 className="h-4 w-4" strokeWidth={2.2} />
+              <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
               Удалить аккаунт
             </button>
           </div>
@@ -785,57 +819,53 @@ function PasswordModal({ onClose, onDone, onSubmit }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-card-active)]">
-            <ShieldCheck className="h-5 w-5 text-[var(--text-secondary)]" strokeWidth={2.2} />
-          </span>
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">Изменить пароль</h3>
-        </div>
-
-        <div className="mt-5 space-y-4">
-          <LabeledField label="Текущий пароль">
-            <input
-              type="password"
-              value={oldPassword}
-              onChange={(event) => setOldPassword(event.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
-            />
-          </LabeledField>
-          <LabeledField label="Новый пароль">
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
-            />
-          </LabeledField>
-          <LabeledField label="Повторите новый пароль">
-            <input
-              type="password"
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
-            />
-          </LabeledField>
-        </div>
-
-        {error ? <p className="mt-4 text-xs text-[var(--negative)]">{error}</p> : null}
-
-        <div className="mt-6 flex justify-end gap-3">
+    <Modal
+      open
+      onClose={onClose}
+      title="Изменить пароль"
+      footer={
+        <>
           <GhostButton onClick={onClose}>Отмена</GhostButton>
           <PrimaryButton onClick={submit} disabled={state === 'saving'}>
             {state === 'saving' ? (
-              <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+              <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             ) : (
-              <Check className="h-4 w-4" strokeWidth={2.4} />
+              <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.4} />
             )}
             Сохранить пароль
           </PrimaryButton>
-        </div>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <LabeledField label="Текущий пароль">
+          <input
+            type="password"
+            value={oldPassword}
+            onChange={(event) => setOldPassword(event.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
+          />
+        </LabeledField>
+        <LabeledField label="Новый пароль">
+          <input
+            type="password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
+          />
+        </LabeledField>
+        <LabeledField label="Повторите новый пароль">
+          <input
+            type="password"
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-border)]"
+          />
+        </LabeledField>
       </div>
-    </div>
+
+      {error ? <p className="mt-4 text-xs text-[var(--negative)]">{error}</p> : null}
+    </Modal>
   )
 }
 
@@ -852,21 +882,13 @@ function DeleteAccountModal({ onClose, onConfirm }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--negative)]/10">
-            <Trash2 className="h-5 w-5 text-[var(--negative)]" strokeWidth={2.2} />
-          </span>
-          <h3 className="text-base font-semibold text-[var(--text-primary)]">Удалить аккаунт</h3>
-        </div>
-
-        <p className="mt-4 text-sm text-[var(--text-secondary)]">
-          Это действие необратимо. Все ваши данные (профиль, статьи, комментарии) будут удалены. 
-          Вы будете выведены из системы.
-        </p>
-
-        <div className="mt-6 flex justify-end gap-3">
+    <Modal
+      open
+      onClose={onClose}
+      title="Удалить аккаунт"
+      description="Это действие необратимо. Все ваши данные (профиль, статьи, комментарии) будут удалены. Вы будете выведены из системы."
+      footer={
+        <>
           <GhostButton onClick={onClose} disabled={loading}>Отмена</GhostButton>
           <button
             type="button"
@@ -875,14 +897,14 @@ function DeleteAccountModal({ onClose, onConfirm }) {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--negative)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? (
-              <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+              <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2.2} />
             ) : (
-              <Trash2 className="h-4 w-4" strokeWidth={2.2} />
+              <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
             )}
             Удалить навсегда
           </button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   )
 }

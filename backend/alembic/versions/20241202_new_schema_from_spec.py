@@ -81,7 +81,7 @@ def upgrade() -> None:
         sa.Column('id', sa.BigInteger(), nullable=False),
         sa.Column('currency_code', sa.String(3), nullable=False),
         sa.Column('rate', sa.Numeric(18, 8), nullable=False),
-        sa.Column('rate_date', sa.Date(), nullable=False),
+        sa.Column('rate_date', sa.DateTime(timezone=True), nullable=False),
         sa.Column('source', sa.String(100), nullable=False, server_default='CBR'),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.PrimaryKeyConstraint('id', name='currency_rates_pkey'),

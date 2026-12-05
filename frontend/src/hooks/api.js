@@ -16,21 +16,46 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Дедупликация обработки 401: параллельные запросы не должны многократно
+// чистить токен и вызывать редирект.
+let clearPromise = null
+let authCleared = false
+
+function clearAuthAndNotify() {
+  if (clearPromise) return clearPromise
+  clearPromise = (async () => {
+    try {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    } catch {
+      /* ignore */
+    }
+    if (!authCleared) {
+      authCleared = true
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+    }
+  })()
+  return clearPromise
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Успешный вход/регистрация сбрасывают состояние «авторизация сброшена».
+    const url = response.config?.url || ''
+    if (url.includes('/auth/login') || url.includes('/auth/register')) {
+      clearPromise = null
+      authCleared = false
+    }
+    return response
+  },
   (error) => {
     if (error.response) {
-      console.log('[api] Response error:', error.response.status, error.config.url)
       if (error.response.status === 401) {
-        console.log('[api] 401 detected, clearing token')
-        localStorage.removeItem('token')
-        localStorage.removeItem('userprofile')
+        clearAuthAndNotify()
       }
-    } else {
-      console.log('[api] Network error:', error.message)
     }
     return Promise.reject(error)
-  }
+  },
 )
 
 export default api

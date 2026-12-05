@@ -109,9 +109,13 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
         hashed_password = get_password_hash(user_data.password)
         now = datetime.utcnow()
         
-        # Default role: authorized (id=2)
-        default_role = await db.execute(select(Role).where(Role.id == 2))
+        # Default role: authorized (look up by name, fall back to id=2 for
+        # databases created by older migrations).
+        default_role = await db.execute(select(Role).where(Role.name == "authorized"))
         role = default_role.scalar_one_or_none()
+        if role is None:
+            default_role = await db.execute(select(Role).where(Role.id == 2))
+            role = default_role.scalar_one_or_none()
         if not role:
             raise HTTPException(status_code=500, detail="Default role not configured")
 

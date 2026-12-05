@@ -18,6 +18,7 @@ from app.schemas import (
     NewsSourceResponse,
     NewsSourceUpdate,
 )
+from app.api.deps import require_admin
 
 router = APIRouter(prefix="/sources", tags=["Sources"])
 
@@ -276,6 +277,7 @@ async def source_stats(
 async def create_source(
     data: NewsSourceCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     existing = (await db.execute(select(NewsSource).where(NewsSource.url == data.url))).scalar_one_or_none()
     if existing:
@@ -302,6 +304,7 @@ async def update_source(
     source_id: int,
     data: NewsSourceUpdate,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     result = await db.execute(select(NewsSource).where(NewsSource.id == source_id))
     source = result.scalar_one_or_none()
@@ -336,6 +339,7 @@ async def update_source(
 async def toggle_source(
     source_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     result = await db.execute(select(NewsSource).where(NewsSource.id == source_id))
     source = result.scalar_one_or_none()
@@ -351,6 +355,7 @@ async def toggle_source(
 async def delete_source(
     source_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_admin),
 ):
     result = await db.execute(select(NewsSource).where(NewsSource.id == source_id))
     source = result.scalar_one_or_none()

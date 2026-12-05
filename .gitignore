@@ -38,9 +38,8 @@ logs/
 *.db
 *.sqlite3
 
-# Alembic
-backend/alembic/versions/*.py
-!backend/alembic/versions/0001_init_schema.py
+# Alembic migrations are tracked in Git (only caches are ignored)
+backend/alembic/versions/__pycache__/
 
 # Frontend
 frontend/node_modules/
@@ -64,6 +63,7 @@ htmlcov/
 dist/
 build/
 .aider*
+.kilo/
 
 # Dataset pipeline: keep directory structure, ignore raw/interim/processed data
 data/raw/*

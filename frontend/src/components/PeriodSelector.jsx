@@ -19,7 +19,7 @@ export default function PeriodSelector({ period, onChange, customRange, onCustom
       <div
         role="tablist"
         aria-label="Период анализа"
-        className="inline-flex w-fit items-center gap-1 rounded-2xl bg-[var(--mood-surface-2)] p-1"
+        className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl bg-[var(--mood-surface-2)] p-1"
       >
         {PERIODS.map(({ key, label }) => (
           <button
@@ -41,16 +41,16 @@ export default function PeriodSelector({ period, onChange, customRange, onCustom
       </div>
 
       {period === 'custom' && (
-        <div className="flex flex-wrap items-center gap-2 animate-fade-in">
+        <div className="flex flex-col gap-2 animate-fade-in sm:flex-row sm:items-center">
           <input
             type="date"
             aria-label="Начало периода"
             value={customRange?.from ?? ''}
             max={customRange?.to ?? today}
             onChange={(event) => onCustomRangeChange({ ...customRange, from: event.target.value })}
-            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--mood-surface-3)] px-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)]"
+            className="h-8 w-full min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--mood-surface-3)] px-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)] sm:w-auto"
           />
-          <span className="text-xs text-[var(--text-muted)]">—</span>
+          <span className="hidden text-xs text-[var(--text-muted)] sm:inline">—</span>
           <input
             type="date"
             aria-label="Конец периода"
@@ -58,7 +58,7 @@ export default function PeriodSelector({ period, onChange, customRange, onCustom
             min={customRange?.from ?? undefined}
             max={today}
             onChange={(event) => onCustomRangeChange({ ...customRange, to: event.target.value })}
-            className="h-8 rounded-lg border border-[var(--border)] bg-[var(--mood-surface-3)] px-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)]"
+            className="h-8 w-full min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--mood-surface-3)] px-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--primary-border)] sm:w-auto"
           />
         </div>
       )}

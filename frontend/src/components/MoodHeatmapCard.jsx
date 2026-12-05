@@ -51,7 +51,7 @@ export default function MoodHeatmapCard({ days, cells, loading }) {
   const hasValues = valueFor.size > 0
 
   return (
-    <section className="flex flex-col rounded-[10px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
+    <section className="flex min-w-0 flex-col rounded-[10px] border border-[var(--border-card)] bg-[var(--bg-card)] p-5">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-[17px] font-bold leading-tight text-[var(--text-primary)]">
           Когда менялось настроение
@@ -77,8 +77,8 @@ export default function MoodHeatmapCard({ days, cells, loading }) {
           Недостаточно данных за выбранный период
         </div>
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <div className="min-w-[620px]">
+        <div className="mt-4 w-full max-w-full overflow-x-auto">
+          <div className="min-w-[560px] sm:min-w-[620px]">
             <div className="flex gap-1.5">
               <div className="w-[44px] shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
                 Часы

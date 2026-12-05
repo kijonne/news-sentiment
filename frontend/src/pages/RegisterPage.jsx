@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Mail, Lock, User, AlertCircle, Loader2, ShieldCheck, FileText } from 'lucide-react';
  
-export default function RegisterPage({ onSwitchToLogin }) {
+export default function RegisterPage() {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -207,12 +208,9 @@ export default function RegisterPage({ onSwitchToLogin }) {
           </form>
           <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
             Уже есть аккаунт?{' '}
-            <span
-              onClick={onSwitchToLogin}
-              className="cursor-pointer text-primary-600 hover:text-primary-500 font-medium"
-            >
+            <Link to="/login" className="font-medium text-primary-600 hover:text-primary-500">
               Войти
-            </span>
+            </Link>
           </p>
         </div>
       </div>

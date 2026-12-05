@@ -32,8 +32,12 @@ async def list_user_articles(
     my_only: bool = Query(default=False),
     current_user: Annotated[User, Depends(get_user_with_role)] = None,
 ):
-    # Public list: only APPROVED articles unless my_only
-    # Authorized users can view public feed
+    # Public list: only APPROVED articles unless my_only.
+    # Non-moderators may only see their own non-approved articles; moderators
+    # and admins can see any status.
+    role_name = current_user.role_rel.name if (current_user and current_user.role_rel) else "authorized"
+    is_moderator = role_name in ("moderator", "admin")
+
     base_query = select(UserArticle).where(UserArticle.deleted_at.is_(None))
     count_query = select(func.count(UserArticle.id)).where(UserArticle.deleted_at.is_(None))
 
@@ -44,6 +48,12 @@ async def list_user_articles(
     if status_filter is not None:
         base_query = base_query.where(UserArticle.status == status_filter)
         count_query = count_query.where(UserArticle.status == status_filter)
+        if status_filter != UserArticleStatus.APPROVED and not is_moderator:
+            # Regular users cannot list other people's drafts/pending/rejected.
+            if current_user is None:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            base_query = base_query.where(UserArticle.author_id == current_user.id)
+            count_query = count_query.where(UserArticle.author_id == current_user.id)
     else:
         # Default to published for public view
         if not my_only:
@@ -127,17 +137,28 @@ async def create_user_article(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(require_contributor)],
 ):
-    # Contributors, moderators, admins can create articles
+    # Contributors, moderators, admins can create articles.
+    # Only moderators/admins may publish (status=approved) or reject; a regular
+    # contributor cannot bypass moderation by passing status=approved.
+    role_name = current_user.role_rel.name if current_user.role_rel else "authorized"
+    is_moderator = role_name in ("moderator", "admin")
+    status = article_data.status
+    if not is_moderator and status not in (UserArticleStatus.DRAFT, UserArticleStatus.PENDING):
+        status = UserArticleStatus.PENDING
+    is_moderated = is_moderator and status in (UserArticleStatus.APPROVED, UserArticleStatus.REJECTED)
+
     article = UserArticle(
         title=article_data.title,
         content=article_data.content,
         summary=article_data.summary,
         url=article_data.url,
         type=article_data.type,
-        status=article_data.status,
+        status=status,
         category_id=article_data.category_id,
         author_id=current_user.id,
-        published_at=datetime.utcnow() if article_data.status == UserArticleStatus.APPROVED else None,
+        moderator_id=current_user.id if is_moderated else None,
+        moderated_at=datetime.utcnow() if is_moderated else None,
+        published_at=datetime.utcnow() if status == UserArticleStatus.APPROVED else None,
     )
     db.add(article)
     await db.commit()
@@ -169,8 +190,14 @@ async def update_user_article(
     if is_author and not is_moderator and article.status not in (UserArticleStatus.DRAFT, UserArticleStatus.PENDING):
         raise HTTPException(status_code=403, detail="Cannot update published or rejected article")
 
-    # Update fields
+    # Update fields. Only moderators/admins may change the moderation status or
+    # moderation comment; a regular author cannot self-approve or self-assign as
+    # moderator.
     dump = article_data.model_dump(exclude_unset=True)
+    if not is_moderator:
+        dump.pop("status", None)
+        dump.pop("moderation_comment", None)
+
     for field, value in dump.items():
         if field == "status" and value == UserArticleStatus.APPROVED and article.published_at is None:
             article.published_at = datetime.utcnow()

@@ -73,7 +73,7 @@ async def update_profile(
     
     result = await db.execute(
         select(User)
-        .options(selectinload(User.role))
+        .options(selectinload(User.role_rel))
         .where(User.id == current_user.id)
     )
     user = result.scalar_one()
@@ -136,7 +136,7 @@ async def upload_avatar(
 
     result = await db.execute(
         select(User)
-        .options(selectinload(User.role))
+        .options(selectinload(User.role_rel))
         .where(User.id == current_user.id)
     )
     user = result.scalar_one()

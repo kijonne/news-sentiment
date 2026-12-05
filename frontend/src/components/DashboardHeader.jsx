@@ -4,6 +4,9 @@ import { ChevronDown, Clock3, LogOut, Menu, Search, Settings } from 'lucide-reac
 import { useAuth } from '../hooks/useAuth'
 
 const ROLE_LABELS = {
+  authorized: 'Авторизованный',
+  contributor: 'Контрибьютор',
+  moderator: 'Модератор',
   admin: 'Администратор',
   analyst: 'Аналитик',
   user: 'Наблюдатель',
@@ -60,7 +63,7 @@ export default function DashboardHeader({
             aria-label="Открыть меню"
             className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-active)] lg:hidden"
           >
-            <Menu className="h-5 w-5" />
+            <Menu aria-hidden="true" className="h-5 w-5" />
           </button>
         ) : null}
 
@@ -106,7 +109,7 @@ export default function DashboardHeader({
               aria-label="Очистить поиск"
               className="text-[#A0A0B1] transition-colors hover:text-[#F2F0F5]"
             >
-              <Search className="h-[14px] w-[14px]" />
+              <Search aria-hidden="true" className="h-[14px] w-[14px]" />
             </button>
           ) : (
             <button
@@ -115,7 +118,7 @@ export default function DashboardHeader({
               aria-label="Искать"
               className="text-[#A0A0B1] transition-colors hover:text-[#F2F0F5]"
             >
-              <Search className="h-[14px] w-[14px]" />
+              <Search aria-hidden="true" className="h-[14px] w-[14px]" />
             </button>
           )}
         </div>
@@ -145,7 +148,7 @@ export default function DashboardHeader({
                 </span>
                 <span className="block text-[11px] text-[var(--text-muted)]">{roleLabel}</span>
               </span>
-              <ChevronDown className="hidden h-4 w-4 text-[var(--text-muted)] sm:block" strokeWidth={2.2} />
+              <ChevronDown aria-hidden="true" className="hidden h-4 w-4 text-[var(--text-muted)] sm:block" strokeWidth={2.2} />
             </button>
 
             {profileOpen && (
@@ -176,7 +179,7 @@ export default function DashboardHeader({
 
                 {registrationDate && (
                   <div className="flex items-center gap-2 border-b border-[var(--border)] px-5 py-3">
-                    <Clock3 className="h-4 w-4 text-[var(--text-muted)]" />
+                    <Clock3 aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" />
                     <span className="text-xs text-[var(--text-muted)]">
                       Зарегистрирован:{' '}
                       <span className="font-medium text-[var(--text-secondary)]">
@@ -191,11 +194,11 @@ export default function DashboardHeader({
                     type="button"
                     onClick={() => {
                       setProfileOpen(false)
-                      onNavigate('Настройки')
+                      onNavigate('/settings')
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-active)] hover:text-[var(--text-primary)]"
                   >
-                    <Settings className="h-4 w-4 text-[var(--text-muted)]" />
+                    <Settings aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" />
                     Настройки
                   </button>
                   <button
@@ -203,7 +206,7 @@ export default function DashboardHeader({
                     onClick={onLogout}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--negative)] transition-colors hover:bg-[var(--negative)]/10"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <LogOut aria-hidden="true" className="h-4 w-4" />
                     Выйти из аккаунта
                   </button>
                 </div>

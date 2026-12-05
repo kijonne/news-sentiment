@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from typing import Optional
+from typing import Optional, Literal
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from app.models import SentimentLabel, UserArticleType, UserArticleStatus, ComplaintStatus
 
@@ -25,6 +25,12 @@ class CommunityPostUpdate(BaseModel):
     status: Optional[UserArticleStatus] = None
 
 
+class CommunityPostModerate(BaseModel):
+    """Moderation decision for a community post."""
+    action: Literal["approve", "reject"]
+    comment: Optional[str] = Field(default=None, max_length=2000)
+
+
 class CommunityPostAuthor(BaseModel):
     id: int
     name: Optional[str] = None
@@ -48,6 +54,8 @@ class CommunityPostResponse(BaseModel):
     likes_count: int = 0
     comments_count: int = 0
     is_featured: bool = False
+    is_liked: bool = False
+    is_bookmarked: bool = False
     created_at: datetime
     updated_at: datetime
     author: Optional[CommunityPostAuthor] = None
@@ -547,6 +555,22 @@ class LikeCreate(BaseModel):
 
 
 class LikeResponse(BaseModel):
+    user_id: int
+    user_article_id: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ============================================================
+# FAVORITE SCHEMAS
+# ============================================================
+
+class FavoriteCreate(BaseModel):
+    user_article_id: int
+
+
+class FavoriteResponse(BaseModel):
     user_id: int
     user_article_id: int
     created_at: datetime

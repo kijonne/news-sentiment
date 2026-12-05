@@ -9,9 +9,9 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from app.config import get_settings
 from app.api import auth, analytics, profile, privacy, sources, community
-from app.api import roles, categories, user_articles, comments, likes, complaints
+from app.api import roles, categories, user_articles, comments, likes, complaints, favorites
 from app.api import scraping_logs, currency_rates, sentiment_analysis
-from app.database import init_db, close_db, AsyncSessionLocal
+from app.database import init_db, close_db, AsyncSessionLocal, seed_initial_roles
 from app.services.scraper import scraper_service, seed_initial_sources
 from app.services.parsers import parse_all_sources
 from app.services import cbr_service as cbr_service_module
@@ -65,8 +65,12 @@ async def startup_initialization():
     logger.info("Starting up...")
     await init_db()
 
-    # Seed initial sources
+    # Seed system roles (idempotent) and initial sources
     async with AsyncSessionLocal() as db:
+        added_roles = await seed_initial_roles(db)
+        if added_roles > 0:
+            logger.info(f"Seeded {added_roles} system roles")
+
         added = await seed_initial_sources(db)
         if added > 0:
             logger.info(f"Seeded {added} initial news sources")
@@ -149,6 +153,7 @@ app.include_router(categories.router, prefix="/api")
 app.include_router(user_articles.router, prefix="/api")
 app.include_router(comments.router, prefix="/api")
 app.include_router(likes.router, prefix="/api")
+app.include_router(favorites.router, prefix="/api")
 app.include_router(complaints.router, prefix="/api")
 app.include_router(scraping_logs.router, prefix="/api")
 app.include_router(currency_rates.router, prefix="/api")

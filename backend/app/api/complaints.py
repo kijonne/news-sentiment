@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import Complaint, ComplaintStatus, Article, UserArticle, User
+from app.models import Complaint, ComplaintStatus, Article, UserArticle, User, UserArticleStatus
 from app.schemas import ComplaintCreate, ComplaintUpdate, ComplaintResponse, ComplaintListResponse
 from app.api.deps import require_authorized, require_moderator, require_admin, get_user_with_role
 

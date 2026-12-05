@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AnalyticsHeader from './AnalyticsHeader'
 import AnalyticsFilters from './AnalyticsFilters'
 import AnalyticsStatCards from './AnalyticsStatCards'
@@ -91,7 +92,8 @@ const buildCsv = (trendRows, stats) => {
     .join('\n')
 }
 
-export default function AnalyticsPage({ activeItem, onSetActiveItem }) {
+export default function AnalyticsPage() {
+  const navigate = useNavigate()
   const [period, setPeriod] = useState('7d')
   const [customRange, setCustomRange] = useState({ from: '', to: '' })
   const [sourceFilter, setSourceFilter] = useState('')
@@ -333,7 +335,7 @@ export default function AnalyticsPage({ activeItem, onSetActiveItem }) {
         <SourceComparisonCard
           sources={bySource.data}
           loading={bySource.loading && !bySource.data?.length}
-          onOpenAll={() => onSetActiveItem?.('Источники')}
+          onOpenAll={() => navigate('/sources')}
         />
       </div>
 

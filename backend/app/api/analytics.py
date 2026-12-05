@@ -273,11 +273,25 @@ async def get_articles(
     if sort == "oldest":
         base_query = base_query.order_by(Article.published_at.asc())
     elif sort == "positive":
-        base_query = base_query.where(Article.sentiment_label == SentimentLabel.POSITIVE).order_by(Article.sentiment_score.desc().nullslast())
-        count_query = count_query.where(Article.sentiment_label == SentimentLabel.POSITIVE)
+        # Только реально позитивные: метка positive И балл > 0 (без 0.00 и NULL).
+        base_query = base_query.where(
+            Article.sentiment_label == SentimentLabel.POSITIVE,
+            Article.sentiment_score > 0,
+        ).order_by(Article.sentiment_score.desc().nullslast())
+        count_query = count_query.where(
+            Article.sentiment_label == SentimentLabel.POSITIVE,
+            Article.sentiment_score > 0,
+        )
     elif sort == "negative":
-        base_query = base_query.where(Article.sentiment_label == SentimentLabel.NEGATIVE).order_by(Article.sentiment_score.asc().nullslast())
-        count_query = count_query.where(Article.sentiment_label == SentimentLabel.NEGATIVE)
+        # Только реально негативные: метка negative И балл < 0 (без 0.00 и NULL).
+        base_query = base_query.where(
+            Article.sentiment_label == SentimentLabel.NEGATIVE,
+            Article.sentiment_score < 0,
+        ).order_by(Article.sentiment_score.asc().nullslast())
+        count_query = count_query.where(
+            Article.sentiment_label == SentimentLabel.NEGATIVE,
+            Article.sentiment_score < 0,
+        )
     else:
         base_query = base_query.order_by(Article.published_at.desc())
 

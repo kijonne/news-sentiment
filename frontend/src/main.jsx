@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 
 import { AuthProvider } from './hooks/useAuth'
 import { ThemeProvider, useTheme } from './hooks/useTheme'
+import { ToastProvider } from './components/ToastProvider'
 
 function ThemeInitializer() {
   const { theme } = useTheme()
@@ -44,7 +45,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <AuthProvider>
           <ThemeProvider>
             <ThemeInitializer />
-            <App />
+            <ToastProvider>
+              <App />
+            </ToastProvider>
           </ThemeProvider>
         </AuthProvider>
       </BrowserRouter>

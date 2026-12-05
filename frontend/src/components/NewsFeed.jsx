@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { format, formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight, Filter, LayoutList, SlidersHorizontal, Tag } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Filter, LayoutList, SlidersHorizontal, Tag } from 'lucide-react'
 import {
   formatNumber,
   formatSigned,
-  getSentiment,
+  getArticleSentiment,
   getSentimentLabel,
   getTopicTag,
 } from '../utils/format'
@@ -63,7 +64,7 @@ const SENTIMENT_TEXT = {
 const NewsCard = ({ article }) => {
   const source = getSourceName(article)
   const score = getScore(article)
-  const sentiment = getSentiment(score)
+  const sentiment = getArticleSentiment(article)
   const publishedAt = getPublishedDate(article)
   const title = article?.title || 'Без названия'
   const description = getDescription(article)
@@ -84,26 +85,36 @@ const NewsCard = ({ article }) => {
             </span>
             {topic ? (
               <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                <Tag className="h-2.5 w-2.5" strokeWidth={2.6} />
+                <Tag aria-hidden="true" className="h-2.5 w-2.5" strokeWidth={2.6} />
                 {topic}
               </span>
             ) : null}
           </div>
+
+          {article?.id ? (
+            <Link
+              to={`/news/${article.id}`}
+              className="mt-2.5 block text-[17px] font-semibold leading-snug text-[var(--text-primary)] transition-colors hover:text-[var(--brand-bright)]"
+            >
+              {title}
+            </Link>
+          ) : (
+            <h3 className="mt-2.5 text-[17px] font-semibold leading-snug text-[var(--text-primary)]">
+              {title}
+            </h3>
+          )}
 
           {articleUrl ? (
             <a
               href={articleUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2.5 block text-[17px] font-semibold leading-snug text-[var(--text-primary)] transition-colors hover:text-[var(--brand-bright)]"
+              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand-bright)] hover:underline"
             >
-              {title}
+              <ExternalLink aria-hidden="true" className="h-3 w-3" />
+              Открыть оригинал
             </a>
-          ) : (
-            <h3 className="mt-2.5 text-[17px] font-semibold leading-snug text-[var(--text-primary)]">
-              {title}
-            </h3>
-          )}
+          ) : null}
 
           {description ? (
             <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--text-muted)]">
@@ -164,7 +175,7 @@ const Pagination = ({ page, totalPages, onPageChange }) => {
         aria-label="Предыдущая страница"
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <ChevronLeft className="h-4 w-4" strokeWidth={2.4} />
+        <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2.4} />
       </button>
 
       {pages.map((value, index) =>
@@ -197,7 +208,7 @@ const Pagination = ({ page, totalPages, onPageChange }) => {
         aria-label="Следующая страница"
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <ChevronRight className="h-4 w-4" strokeWidth={2.4} />
+        <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.4} />
       </button>
     </nav>
   )
@@ -240,7 +251,7 @@ export default function NewsFeed({
     )
 
   return (
-    <section className="space-y-4" aria-labelledby="news-feed-title">
+    <section className="min-w-0 space-y-4" aria-labelledby="news-feed-title">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <h2 id="news-feed-title" className="text-base font-bold text-[var(--text-primary)]">
           Новостная лента
@@ -257,9 +268,10 @@ export default function NewsFeed({
             onFiltersChange({ sentiment: '', sourceId: '' })
             setOpenPanel(null)
           }}
+          aria-pressed={!hasFilters}
           className={chipClass(!hasFilters)}
         >
-          <LayoutList className="h-3.5 w-3.5" strokeWidth={2.3} />
+          <LayoutList aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
           Все новости
         </button>
 
@@ -267,9 +279,11 @@ export default function NewsFeed({
           type="button"
           onClick={() => togglePanel('sentiment')}
           aria-expanded={openPanel === 'sentiment'}
+          aria-controls="news-panel-sentiment"
+          aria-pressed={Boolean(filters?.sentiment)}
           className={chipClass(Boolean(filters?.sentiment))}
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2.3} />
+          <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
           Тональность
         </button>
 
@@ -277,9 +291,11 @@ export default function NewsFeed({
           type="button"
           onClick={() => togglePanel('source')}
           aria-expanded={openPanel === 'source'}
+          aria-controls="news-panel-source"
+          aria-pressed={Boolean(filters?.sourceId)}
           className={chipClass(Boolean(filters?.sourceId))}
         >
-          <Filter className="h-3.5 w-3.5" strokeWidth={2.3} />
+          <Filter aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
           Источник
         </button>
 
@@ -287,15 +303,22 @@ export default function NewsFeed({
           type="button"
           onClick={() => togglePanel('sort')}
           aria-expanded={openPanel === 'sort'}
+          aria-controls="news-panel-sort"
+          aria-pressed={sort !== 'newest'}
           className={chipClass(sort !== 'newest')}
         >
-          <Tag className="h-3.5 w-3.5" strokeWidth={2.3} />
+          <Tag aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.3} />
           Фильтры
         </button>
       </div>
 
       {openPanel === 'sentiment' && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <div
+          id="news-panel-sentiment"
+          role="region"
+          aria-label="Фильтр по тональности"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3"
+        >
           {SENTIMENT_FILTERS.map((option) => (
             <button
               key={option.value || 'all'}
@@ -310,7 +333,12 @@ export default function NewsFeed({
       )}
 
       {openPanel === 'source' && (
-        <div className="flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <div
+          id="news-panel-source"
+          role="region"
+          aria-label="Фильтр по источнику"
+          className="flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3"
+        >
           {sourceOptions.length === 0 ? (
             <span className="text-xs text-[var(--text-muted)]">Источники не найдены</span>
           ) : (
@@ -333,7 +361,12 @@ export default function NewsFeed({
       )}
 
       {openPanel === 'sort' && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <div
+          id="news-panel-sort"
+          role="region"
+          aria-label="Сортировка новостей"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3"
+        >
           {SORT_OPTIONS.map((option) => (
             <button
               key={option.value}
@@ -355,7 +388,7 @@ export default function NewsFeed({
       ) : items.length === 0 ? (
         <div className="flex min-h-[240px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-card)] px-6 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-muted)]">
-            <LayoutList className="h-5 w-5" />
+            <LayoutList aria-hidden="true" className="h-5 w-5" />
           </span>
           <p className="mt-3 text-sm font-semibold text-[var(--text-primary)]">Новости не найдены</p>
           <p className="mt-1 text-xs text-[var(--text-muted)]">

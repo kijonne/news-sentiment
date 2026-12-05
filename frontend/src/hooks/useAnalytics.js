@@ -156,54 +156,6 @@ export function useSources(activeOnly = true) {
   return { data, loading, error, refetch: fetchSources }
 }
 
-export function useAnalyticsSummary(period = '7d', customRange = null) {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const fetchSummary = useCallback(async () => {
-    try {
-      setLoading(true)
-      const days = getDaysFromPeriod(period, customRange)
-      const response = await api.get(`/analytics/summary?days=${days}`)
-      setData(response.data)
-      setError(null)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [period, customRange])
-
-  useEffect(() => { fetchSummary() }, [fetchSummary])
-
-  return { data, loading, error, refetch: fetchSummary }
-}
-
-export function useAnalyticsTrend(period = '7d', customRange = null) {
-  const [data, setData] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const fetchTrend = useCallback(async () => {
-    try {
-      setLoading(true)
-      const days = getDaysFromPeriod(period, customRange)
-      const response = await api.get(`/analytics/sentiment-trend?days=${days}`)
-      setData(response.data)
-      setError(null)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [period, customRange])
-
-  useEffect(() => { fetchTrend() }, [fetchTrend])
-
-  return { data, loading, error, refetch: fetchTrend }
-}
-
 export function useAnalyticsTopics(period = '30d', customRange = null) {
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
@@ -226,54 +178,6 @@ export function useAnalyticsTopics(period = '30d', customRange = null) {
   useEffect(() => { fetchTopics() }, [fetchTopics])
 
   return { data, loading, error, refetch: fetchTopics }
-}
-
-export function useAnalyticsHeatmap(period = '30d', customRange = null) {
-  const [data, setData] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const fetchHeatmap = useCallback(async () => {
-    try {
-      setLoading(true)
-      const days = getDaysFromPeriod(period, customRange)
-      const response = await api.get(`/analytics/heatmap?days=${days}`)
-      setData(response.data)
-      setError(null)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [period, customRange])
-
-  useEffect(() => { fetchHeatmap() }, [fetchHeatmap])
-
-  return { data, loading, error, refetch: fetchHeatmap }
-}
-
-export function useAnalyticsSources(period = '30d', customRange = null) {
-  const [data, setData] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const fetchSources = useCallback(async () => {
-    try {
-      setLoading(true)
-      const days = getDaysFromPeriod(period, customRange)
-      const response = await api.get(`/analytics/sources-comparison?days=${days}`)
-      setData(response.data)
-      setError(null)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [period, customRange])
-
-  useEffect(() => { fetchSources() }, [fetchSources])
-
-  return { data, loading, error, refetch: fetchSources }
 }
 
 export function useAnalyticsWordCloud(period = '30d', customRange = null) {
@@ -413,37 +317,11 @@ export function useSourceSummary() {
   return { data, loading, error, refetch: fetchSummary }
 }
 
-export function useScraperStatus() {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  const fetchStatus = useCallback(async () => {
-    try {
-      const response = await api.get('/scraper/status')
-      setData(response.data)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    fetchStatus()
-    const interval = setInterval(fetchStatus, 5000)
-    return () => clearInterval(interval)
-  }, [fetchStatus])
-
-  const triggerScraper = useCallback(async () => {
-    try {
-      const response = await api.post('/scraper/run')
-      return response.data
-    } catch (err) {
-      throw err
-    }
-  }, [])
-
-  return { data, loading, triggerScraper, refetch: fetchStatus }
+const CURRENCY_DISPLAY_NAMES = {
+  USD: 'Доллар США',
+  EUR: 'Евро',
+  CNY: 'Китайский юань',
+  RUB: 'Российский рубль',
 }
 
 export function useMarketOverview(period = '30d') {
@@ -451,27 +329,73 @@ export function useMarketOverview(period = '30d') {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
+  const days = getDaysFromPeriod(period)
+
   const fetchOverview = useCallback(async () => {
     try {
       setLoading(true)
-      const response = await api.get('/currency-rates/latest')
-      const rates = response.data?.rates || []
-      const items = rates.map((r) => ({
-        symbol: r.currency_code,
-        name: r.currency_code,
-        category: 'currency',
-        value: r.rate,
-        change: 0,
-        change_percent: 0,
-      }))
-      setData({ items, updated_at: response.data?.updated_at || null })
+      const latestResponse = await api.get('/currency-rates/latest')
+      const rates = latestResponse.data?.rates || []
+      const updated_at = latestResponse.data?.updated_at || null
+
+      // Загружаем историю по каждой валюте — для графиков и расчёта изменения курса.
+      const historyPromises = rates.map((r) =>
+        api
+          .get(`/currency-rates/history/${r.currency_code}`, {
+            params: { days, page_size: days },
+          })
+          .then((res) => ({
+            code: r.currency_code,
+            history: (res.data?.items || []).map((h) => ({
+              observed_at: h.rate_date,
+              value: h.rate,
+            })),
+          }))
+          .catch(() => ({ code: r.currency_code, history: [] }))
+      )
+      const histories = await Promise.all(historyPromises)
+      const historyByCode = Object.fromEntries(histories.map((h) => [h.code, h.history]))
+
+      // Исключаем базовую валюту RUB из отображения на фронте.
+      const visibleRates = rates.filter((r) => r.currency_code !== 'RUB')
+
+      const items = visibleRates.map((r) => {
+        const history = (historyByCode[r.currency_code] || []).slice()
+        history.sort((a, b) => new Date(a.observed_at) - new Date(b.observed_at))
+        const latest = history[history.length - 1]
+        const previous = history[history.length - 2]
+
+        let change_pct = 0
+        let change_abs = 0
+        if (latest && previous && previous.value) {
+          change_abs = latest.value - previous.value
+          change_pct = (change_abs / previous.value) * 100
+        }
+
+        return {
+          symbol: r.currency_code,
+          display_name: CURRENCY_DISPLAY_NAMES[r.currency_code] || r.currency_code,
+          name: r.currency_code,
+          category: 'currency',
+          unit: r.currency_code,
+          latest_value: r.rate,
+          latest_observed_at: r.rate_date,
+          source_name: r.source || 'CBR',
+          source: r.source,
+          change_pct,
+          change_abs,
+          history: history.map((h) => ({ observedAt: h.observed_at, value: h.value })),
+        }
+      })
+
+      setData({ items, updated_at })
       setError(null)
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [period, days])
 
   useEffect(() => {
     fetchOverview()
@@ -480,28 +404,3 @@ export function useMarketOverview(period = '30d') {
   return { data, loading, error, refetch: fetchOverview }
 }
 
-export function useMarketHistory(symbol, period = '30d') {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const fetchHistory = useCallback(async () => {
-    if (!symbol) return
-    try {
-      setLoading(true)
-      const response = await api.get(`/market/history?symbol=${encodeURIComponent(symbol)}&period=${encodeURIComponent(period)}`)
-      setData(response.data)
-      setError(null)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [symbol, period])
-
-  useEffect(() => {
-    fetchHistory()
-  }, [fetchHistory])
-
-  return { data, loading, error, refetch: fetchHistory }
-}
