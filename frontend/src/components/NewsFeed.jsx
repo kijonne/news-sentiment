@@ -210,22 +210,17 @@ export default function NewsFeed({
   const [searchParams] = useSearchParams()
   const items = Array.isArray(articles) ? articles : []
 
-  const hasActiveFilters = Boolean(
-    filters?.sentiment ||
-    filters?.sourceId ||
-    filters?.categoryId ||
-    searchParams.get('category') ||
-    searchParams.get('q')
-  )
+  const hasActiveFilters = Boolean(filters?.sentiment || filters?.sourceId)
 
   const handleClearFilters = useCallback(() => {
-    onFiltersChange({ ...(filters || {}), sentiment: '', sourceId: '' })
+    onFiltersChange({ ...(filters || {}), sentiment: '', sourceId: '', categoryId: '' })
+    onSortChange('newest')
     onPageChange(1)
     const next = new URLSearchParams(searchParams)
     next.delete('category')
     next.delete('q')
     navigate(next.toString() ? `/?${next.toString()}` : '/', { replace: true })
-  }, [navigate, onFiltersChange, onPageChange, filters, searchParams])
+  }, [navigate, onFiltersChange, onSortChange, onPageChange, filters, searchParams])
 
   const hasFilters = Boolean(filters?.sentiment || filters?.sourceId)
   const rangeStart = total > 0 ? (page - 1) * pageSize + 1 : 0
