@@ -13,6 +13,7 @@ from app.database import get_db
 from app.models import Article, NewsSource, SentimentLabel, ScrapingLog, SentimentAnalysis
 from app.services.parsers.aggregator import parse_all_sources
 from app.services.sentiment import analyze_article_sentiment, classify_title_rubert
+from app.services.classifier import classify
 from app.services.anomaly_detector import check_anomalies
 from app.websocket import manager
 
@@ -76,6 +77,72 @@ class ScraperService:
         self.articles_scraped = 0
         self.articles_processed = 0
         self.errors: list[str] = []
+        self._category_map: dict[str, int] = {}
+
+    async def _load_category_map(self, db: AsyncSession) -> None:
+        """Загружает соответствие slug категории -> id из справочника."""
+        from app.models import Category
+
+        result = await db.execute(select(Category))
+        self._category_map = {c.slug: c.id for c in result.scalars().all()}
+
+    async def _classify_article(
+        self, title: str, summary: str = "", content: str = ""
+    ) -> Optional[int]:
+        """Возвращает category_id или None, если категорию не удалось определить."""
+        slug = classify(title, summary, content)
+        if not slug:
+            return None
+        return self._category_map.get(slug)
+
+    async def _save_article(
+        self,
+        db: AsyncSession,
+        data: dict,
+        source_id: int,
+        sentiment_score,
+        sentiment_label,
+        sentiment_confidence,
+        published_at,
+    ) -> Optional[int]:
+        """Создаёт статью с определённой категорией и возвращает её id."""
+        category_id = await self._classify_article(
+            data.get("title", ""),
+            data.get("summary", ""),
+            data.get("content", ""),
+        )
+
+        new_article = Article(
+            title=data["title"],
+            url=data["url"],
+            content=data.get("content"),
+            summary=data.get("summary"),
+            image_url=data.get("image_url"),
+            published_at=published_at,
+            source_id=source_id,
+            category_id=category_id,
+            sentiment_score=sentiment_score,
+            sentiment_label=sentiment_label,
+            sentiment_confidence=sentiment_confidence,
+        )
+        db.add(new_article)
+        await db.flush()
+
+        # Save sentiment analysis
+        if sentiment_score is not None and sentiment_label is not None:
+            await _save_sentiment_analysis(
+                db=db,
+                article_id=new_article.id,
+                user_article_id=None,
+                model_name=settings.SENTIMENT_CLASSIFIER,
+                model_version="1.0",
+                sentiment_score=sentiment_score,
+                sentiment_label=sentiment_label,
+                confidence=sentiment_confidence,
+            )
+
+        await db.commit()
+        return new_article.id
 
     async def fetch_rss(self, source: NewsSource) -> list[dict]:
         if not source.rss_url:
@@ -205,46 +272,26 @@ class ScraperService:
                 if sentiment_confidence is None:
                     sentiment_confidence = None
 
-                new_article = Article(
-                    title=data["title"],
-                    url=data["url"],
-                    content=data.get("content"),
-                    summary=data.get("summary"),
-                    image_url=data.get("image_url"),
-                    published_at=data["published_at"],
+                article_id = await self._save_article(
+                    db=db,
+                    data=data,
                     source_id=source.id,
                     sentiment_score=sentiment_score,
                     sentiment_label=sentiment_label,
                     sentiment_confidence=sentiment_confidence,
+                    published_at=data["published_at"],
                 )
-                db.add(new_article)
-                await db.flush()
-
-                # Save sentiment analysis
-                if sentiment_score is not None and sentiment_label is not None:
-                    await _save_sentiment_analysis(
-                        db=db,
-                        article_id=new_article.id,
-                        user_article_id=None,
-                        model_name=settings.SENTIMENT_CLASSIFIER,
-                        model_version="1.0",
-                        sentiment_score=sentiment_score,
-                        sentiment_label=sentiment_label,
-                        confidence=sentiment_confidence,
-                    )
-
-                await db.commit()
 
                 try:
                     await manager.broadcast({
                         "type": "NEW_ARTICLE",
                         "data": {
-                            "id": new_article.id,
-                            "title": new_article.title,
-                            "content": new_article.content,
-                            "sentiment_score": float(new_article.sentiment_score) if new_article.sentiment_score else None,
+                            "id": article_id,
+                            "title": data["title"],
+                            "content": data.get("content"),
+                            "sentiment_score": float(sentiment_score) if sentiment_score else None,
                             "source": source.name,
-                            "published_at": str(new_article.published_at),
+                            "published_at": str(data["published_at"]),
                         },
                     })
                 except Exception:
@@ -346,47 +393,32 @@ class ScraperService:
                     except ValueError:
                         published_at = _dt.utcnow()
 
-                new_article = Article(
-                    title=data["title"],
-                    url=link,
-                    content=data.get("text", ""),
-                    summary=data.get("text", ""),
-                    image_url=None,
-                    published_at=published_at or datetime.utcnow(),
+                article_id = await self._save_article(
+                    db=db,
+                    data={
+                        "title": data["title"],
+                        "url": link,
+                        "content": data.get("text", ""),
+                        "summary": data.get("text", ""),
+                    },
                     source_id=source_id,
                     sentiment_score=sentiment_score,
                     sentiment_label=sentiment_label,
                     sentiment_confidence=sentiment_confidence,
+                    published_at=published_at or datetime.utcnow(),
                 )
-                db.add(new_article)
-                await db.flush()
-
-                # Save sentiment analysis
-                if sentiment_score is not None and sentiment_label is not None:
-                    await _save_sentiment_analysis(
-                        db=db,
-                        article_id=new_article.id,
-                        user_article_id=None,
-                        model_name=settings.SENTIMENT_CLASSIFIER,
-                        model_version="1.0",
-                        sentiment_score=sentiment_score,
-                        sentiment_label=sentiment_label,
-                        confidence=sentiment_confidence,
-                    )
-
-                await db.commit()
 
                 try:
                     await manager.broadcast(
                         {
                             "type": "NEW_ARTICLE",
                             "data": {
-                                "id": new_article.id,
-                                "title": new_article.title,
-                                "content": new_article.content,
-                                "sentiment_score": float(new_article.sentiment_score) if new_article.sentiment_score else None,
+                                "id": article_id,
+                                "title": data["title"],
+                                "content": data.get("text", ""),
+                                "sentiment_score": float(sentiment_score) if sentiment_score else None,
                                 "source": data.get("source", ""),
-                                "published_at": str(new_article.published_at),
+                                "published_at": str(published_at or datetime.utcnow()),
                             },
                         }
                     )
@@ -431,6 +463,7 @@ class ScraperService:
         self.articles_processed = 0
 
         async def _run(db_session: AsyncSession):
+            await self._load_category_map(db_session)
             result = await db_session.execute(
                 select(NewsSource).where(NewsSource.is_active == True)
             )
