@@ -273,9 +273,11 @@ async def get_articles(
     if sort == "oldest":
         base_query = base_query.order_by(Article.published_at.asc())
     elif sort == "positive":
-        base_query = base_query.order_by(Article.sentiment_score.desc().nullslast())
+        base_query = base_query.where(Article.sentiment_label == SentimentLabel.POSITIVE).order_by(Article.sentiment_score.desc().nullslast())
+        count_query = count_query.where(Article.sentiment_label == SentimentLabel.POSITIVE)
     elif sort == "negative":
-        base_query = base_query.order_by(Article.sentiment_score.asc().nullslast())
+        base_query = base_query.where(Article.sentiment_label == SentimentLabel.NEGATIVE).order_by(Article.sentiment_score.asc().nullslast())
+        count_query = count_query.where(Article.sentiment_label == SentimentLabel.NEGATIVE)
     else:
         base_query = base_query.order_by(Article.published_at.desc())
 

@@ -454,15 +454,24 @@ export function useMarketOverview(period = '30d') {
   const fetchOverview = useCallback(async () => {
     try {
       setLoading(true)
-      const response = await api.get(`/market/overview?period=${encodeURIComponent(period)}`)
-      setData(response.data)
+      const response = await api.get('/currency-rates/latest')
+      const rates = response.data?.rates || []
+      const items = rates.map((r) => ({
+        symbol: r.currency_code,
+        name: r.currency_code,
+        category: 'currency',
+        value: r.rate,
+        change: 0,
+        change_percent: 0,
+      }))
+      setData({ items, updated_at: response.data?.updated_at || null })
       setError(null)
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }, [period])
+  }, [])
 
   useEffect(() => {
     fetchOverview()

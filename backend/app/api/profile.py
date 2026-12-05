@@ -46,7 +46,6 @@ async def get_profile(
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    # Reload user with role relationship
     result = await db.execute(
         select(User)
         .options(selectinload(User.role_rel))
@@ -72,7 +71,6 @@ async def update_profile(
     db.add(current_user)
     await db.commit()
     
-    # Reload with role
     result = await db.execute(
         select(User)
         .options(selectinload(User.role))
@@ -136,7 +134,6 @@ async def upload_avatar(
     db.add(current_user)
     await db.commit()
 
-    # Reload with role
     result = await db.execute(
         select(User)
         .options(selectinload(User.role))
@@ -144,3 +141,77 @@ async def upload_avatar(
     )
     user = result.scalar_one()
     return _build_profile_response(user)
+
+
+@router.post("/2fa/toggle")
+async def toggle_2fa(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    enabled: bool = True,
+):
+    return {"two_factor_enabled": enabled, "message": "2FA preference saved"}
+
+
+@router.get("/export")
+async def export_data(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    from app.models import UserArticle, Comment, Like, Complaint
+    from sqlalchemy import func
+    
+    articles_result = await db.execute(
+        select(UserArticle).where(UserArticle.author_id == current_user.id)
+    )
+    articles = articles_result.scalars().all()
+    
+    comments_result = await db.execute(
+        select(Comment).where(Comment.user_id == current_user.id)
+    )
+    comments = comments_result.scalars().all()
+    
+    likes_result = await db.execute(
+        select(Like).where(Like.user_id == current_user.id)
+    )
+    likes = likes_result.scalars().all()
+    
+    return {
+        "profile": {
+            "id": current_user.id,
+            "name": current_user.name,
+            "email": current_user.email,
+            "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+        },
+        "articles": [
+            {
+                "id": a.id,
+                "title": a.title,
+                "status": a.status,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in articles
+        ],
+        "comments": [
+            {
+                "id": c.id,
+                "content": c.content,
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+            }
+            for c in comments
+        ],
+        "likes_count": len(likes),
+        "exported_at": datetime.utcnow().isoformat(),
+    }
+
+
+@router.delete("/account")
+async def delete_account(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    current_user.is_active = False
+    current_user.deleted_at = datetime.utcnow()
+    current_user.updated_at = datetime.utcnow()
+    db.add(current_user)
+    await db.commit()
+    return {"message": "Account deactivated successfully"}

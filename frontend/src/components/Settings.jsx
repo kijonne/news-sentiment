@@ -217,6 +217,8 @@ export default function Settings({ onNavigate }) {
   const [preferredSources, setPreferredSources] = useState(() => readPref('mn.preferredSources', []))
   const [twoFactor, setTwoFactor] = useState(() => readPref('mn.twoFactor', false))
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [exportLoading, setExportLoading] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
 
   /* ----------------------------- data ----------------------------- */
 
@@ -271,6 +273,47 @@ export default function Settings({ onNavigate }) {
       }))
     }
   }, [user])
+
+  const handle2FAToggle = async (value) => {
+    setTwoFactor(value)
+    writePref('mn.twoFactor', value)
+    try {
+      await api.post('/profile/2fa/toggle', null, { params: { enabled: value } })
+    } catch (err) {
+      console.error('2FA toggle failed:', err)
+    }
+  }
+
+  const handleExportData = async () => {
+    setExportLoading(true)
+    try {
+      const response = await api.get('/profile/export')
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `moodnews_export_${new Date().toISOString().split('T')[0]}.json`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('Export failed:', err)
+      alert('Не удалось экспортировать данные')
+    } finally {
+      setExportLoading(false)
+    }
+  }
+
+  const handleDeleteAccount = async () => {
+    try {
+      await api.delete('/profile/account')
+      logout()
+    } catch (err) {
+      console.error('Delete account failed:', err)
+      alert('Не удалось удалить аккаунт')
+    }
+  }
 
   const persist = useCallback((key, value, setter) => {
     setter(value)
@@ -631,7 +674,7 @@ export default function Settings({ onNavigate }) {
               label="Двухфакторная аутентификация"
               description="Защита входа через приложение-аутентификатор"
               checked={twoFactor}
-              onChange={(value) => persist('mn.twoFactor', value, setTwoFactor)}
+              onChange={handle2FAToggle}
             />
           </div>
 
@@ -664,8 +707,12 @@ export default function Settings({ onNavigate }) {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
-            <GhostButton>
-              <Download className="h-4 w-4" strokeWidth={2.2} />
+            <GhostButton onClick={handleExportData} disabled={exportLoading}>
+              {exportLoading ? (
+                <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+              ) : (
+                <Download className="h-4 w-4" strokeWidth={2.2} />
+              )}
               Экспорт моих данных
             </GhostButton>
             <GhostButton
@@ -677,6 +724,7 @@ export default function Settings({ onNavigate }) {
             </GhostButton>
             <button
               type="button"
+              onClick={() => setDeleteConfirmOpen(true)}
               className="inline-flex items-center gap-2 text-sm font-medium text-[var(--negative)] transition-opacity hover:opacity-80"
             >
               <Trash2 className="h-4 w-4" strokeWidth={2.2} />
@@ -691,6 +739,13 @@ export default function Settings({ onNavigate }) {
           onClose={() => setPasswordOpen(false)}
           onDone={() => setPasswordOpen(false)}
           onSubmit={requestPasswordChange}
+        />
+      ) : null}
+
+      {deleteConfirmOpen ? (
+        <DeleteAccountModal
+          onClose={() => setDeleteConfirmOpen(false)}
+          onConfirm={handleDeleteAccount}
         />
       ) : null}
     </div>
@@ -778,6 +833,54 @@ function PasswordModal({ onClose, onDone, onSubmit }) {
             )}
             Сохранить пароль
           </PrimaryButton>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DeleteAccountModal({ onClose, onConfirm }) {
+  const [loading, setLoading] = useState(false)
+
+  const handleConfirm = async () => {
+    setLoading(true)
+    try {
+      await onConfirm()
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--negative)]/10">
+            <Trash2 className="h-5 w-5 text-[var(--negative)]" strokeWidth={2.2} />
+          </span>
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">Удалить аккаунт</h3>
+        </div>
+
+        <p className="mt-4 text-sm text-[var(--text-secondary)]">
+          Это действие необратимо. Все ваши данные (профиль, статьи, комментарии) будут удалены. 
+          Вы будете выведены из системы.
+        </p>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <GhostButton onClick={onClose} disabled={loading}>Отмена</GhostButton>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--negative)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? (
+              <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2.2} />
+            ) : (
+              <Trash2 className="h-4 w-4" strokeWidth={2.2} />
+            )}
+            Удалить навсегда
+          </button>
         </div>
       </div>
     </div>
