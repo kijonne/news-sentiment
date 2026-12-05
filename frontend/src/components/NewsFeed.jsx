@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { format, formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight, ExternalLink, Filter, LayoutList, SlidersHorizontal, Tag } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Filter, LayoutList, SlidersHorizontal, Tag } from 'lucide-react'
 import {
   formatNumber,
   formatSigned,
@@ -43,9 +43,6 @@ const getPublishedDate = (article) => {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-const getDescription = (article) =>
-  article?.description || article?.summary || article?.content || ''
-
 const formatRelativeTime = (date) => {
   if (!date) return ''
   const diffMs = Date.now() - date.getTime()
@@ -67,8 +64,6 @@ const NewsCard = ({ article }) => {
   const sentiment = getArticleSentiment(article)
   const publishedAt = getPublishedDate(article)
   const title = article?.title || 'Без названия'
-  const description = getDescription(article)
-  const articleUrl = article?.url
   const topic = getTopicTag(title)
 
   return (
@@ -103,24 +98,6 @@ const NewsCard = ({ article }) => {
               {title}
             </h3>
           )}
-
-          {articleUrl ? (
-            <a
-              href={articleUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand-bright)] hover:underline"
-            >
-              <ExternalLink aria-hidden="true" className="h-3 w-3" />
-              Открыть оригинал
-            </a>
-          ) : null}
-
-          {description ? (
-            <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--text-muted)]">
-              {description}
-            </p>
-          ) : null}
         </div>
 
         <div className="flex w-16 shrink-0 flex-col items-end justify-between">
