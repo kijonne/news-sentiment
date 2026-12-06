@@ -77,13 +77,3 @@ data/reports/*
 
 # Fine-tuned model weights and training checkpoints (large binaries)
 models/
-
-# MoodNews restructuring artifacts
-data/archive/
-reports/archive/
-reports/final/
-frontend/test_v2.mjs
-frontend/test_v3.mjs
-frontend/test_v4.mjs
-TRAINING_ARTIFACTS_AUDIT_REPORT.md
-RESTructuring_COMPLETE_Summary.md
