@@ -131,6 +131,19 @@ async def update_complaint(
         complaint.moderator_id = current_user.id
         complaint.resolved_at = datetime.utcnow()
 
+    # Принятие жалобы удаляет публикацию, на которую она подана.
+    if complaint_data.status == ComplaintStatus.ACCEPTED and complaint.user_article_id:
+        target = await db.execute(
+            select(UserArticle).where(
+                UserArticle.id == complaint.user_article_id,
+                UserArticle.deleted_at.is_(None),
+            )
+        )
+        target_article = target.scalar_one_or_none()
+        if target_article:
+            target_article.deleted_at = datetime.utcnow()
+            target_article.status = UserArticleStatus.REJECTED
+
     await db.commit()
     await db.refresh(complaint)
     return complaint

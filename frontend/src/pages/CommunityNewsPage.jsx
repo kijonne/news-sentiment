@@ -14,9 +14,9 @@ const TABS = [
   { id: 'published', label: 'Опубликовано', roles: ['admin'] },
   { id: 'pending', label: 'На модерации', roles: ['moderator', 'admin'] },
   { id: 'my', label: 'Мои посты', roles: ['contributor', 'admin'] },
-  { id: 'favorites', label: 'Избранное', roles: ['authorized', 'contributor', 'moderator', 'admin'] },
   { id: 'complaints', label: 'Жалобы', roles: ['moderator', 'admin'] },
   { id: 'moderated', label: 'Одобренные мной', roles: ['moderator', 'admin'] },
+  { id: 'favorites', label: 'Избранное', roles: ['authorized', 'contributor', 'moderator', 'admin'] },
 ]
 
 function getInitials(name) {
@@ -181,9 +181,11 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
 
   const handleDecision = async (action) => {
     if (!onModerate) return
+    const reason = comment.trim()
+    if (action === 'reject' && !reason) return
     setBusy(true)
     try {
-      await onModerate(post.id, action, action === 'reject' ? comment.trim() || undefined : undefined)
+      await onModerate(post.id, action, action === 'reject' ? reason : undefined)
       setRejecting(false)
       setComment('')
     } finally {
@@ -456,18 +458,19 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
           <div className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] p-3 space-y-3">
             {rejecting ? (
               <div className="space-y-2">
-                <label className="text-[12px] text-[var(--text-secondary)]">Причина отклонения (необязательно)</label>
+                <label className="text-[12px] text-[var(--text-secondary)]">Причина отклонения <span className="text-[var(--negative)]">*</span></label>
                 <textarea
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   rows={2}
-                  placeholder="Что нужно исправить автору"
+                  required
+                  placeholder="Обязательно укажите, что нужно исправить автору"
                   className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-[12px] outline-none focus:border-[var(--brand-bright)]"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || !comment.trim()}
                     onClick={() => handleDecision('reject')}
                     className="inline-flex items-center gap-1.5 rounded-md bg-[#F07A88] px-3 py-[7px] text-[12px] text-white disabled:opacity-60"
                   >
@@ -516,8 +519,60 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
   )
 }
 
-function ComplaintCard({ complaint }) {
+function ComplaintCard({ complaint, onResolve }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [showPost, setShowPost] = useState(false)
+  const [post, setPost] = useState(null)
+  const [postLoading, setPostLoading] = useState(false)
+  const [postError, setPostError] = useState(null)
+  const [comment, setComment] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
   const statusLabel = complaint.status === 'accepted' ? 'Принята' : complaint.status === 'rejected' ? 'Отклонена' : complaint.status === 'in_review' ? 'На рассмотрении' : 'Новая'
+  const resolved = complaint.status === 'accepted' || complaint.status === 'rejected'
+
+  const loadPost = async () => {
+    setPostLoading(true)
+    setPostError(null)
+    try {
+      const res = await api.get(`/community/posts/${complaint.user_article_id}`)
+      setPost(res.data)
+    } catch (err) {
+      setPostError(err?.response?.data?.detail || 'Не удалось загрузить публикацию')
+    } finally {
+      setPostLoading(false)
+    }
+  }
+
+  const togglePost = () => {
+    const next = !showPost
+    setShowPost(next)
+    if (next && !post) loadPost()
+  }
+
+  const resolve = async (status) => {
+    if (busy) return
+    const reason = comment.trim()
+    if (!reason) {
+      setError('Укажите комментарий-причину')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      await api.patch(`/complaints/${complaint.id}`, { status, resolution: reason })
+      toast.push(status === 'accepted' ? 'Жалоба принята, статья удалена' : 'Жалоба отклонена', 'success')
+      if (onResolve) onResolve(complaint.id, status)
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      setError(Array.isArray(detail) ? detail[0]?.msg || 'Не удалось обработать жалобу' : detail || 'Не удалось обработать жалобу')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <article className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] p-6 space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -532,9 +587,81 @@ function ComplaintCard({ complaint }) {
       <p className="text-[13px] leading-[150%] text-[var(--text-secondary)]">{complaint.reason}</p>
       <div className="text-[10px] text-[var(--text-muted)]">
         {complaint.created_at ? formatDate(complaint.created_at) : ''}
-        {complaint.article_id ? ` · Статья #${complaint.article_id}` : ''}
         {complaint.user_article_id ? ` · Публикация #${complaint.user_article_id}` : ''}
       </div>
+
+      {complaint.user_article_id && !resolved ? (
+        <div className="space-y-3 border-t border-[var(--border)] pt-3">
+          <button
+            type="button"
+            onClick={togglePost}
+            className="text-[12px] text-[var(--brand-bright)] hover:underline"
+          >
+            {showPost ? 'Скрыть публикацию' : 'Посмотреть публикацию автора'}
+          </button>
+
+          {showPost ? (
+            <div className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] p-3 space-y-2">
+              {postLoading ? (
+                <div className="flex justify-center py-3">
+                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-[var(--brand-bright)]" />
+                </div>
+              ) : postError ? (
+                <div className="text-[12px] text-[var(--negative)]">{postError}</div>
+              ) : post ? (
+                <>
+                  <div className="text-[13px] font-medium text-[var(--text-primary)]">{post.title}</div>
+                  <p className="text-[12px] leading-[150%] text-[var(--text-secondary)] whitespace-pre-line line-clamp-6">{post.content}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/community/posts/${post.id}`)}
+                    className="text-[11px] text-[var(--brand-bright)] hover:underline"
+                  >
+                    Открыть полностью →
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <label className="text-[12px] text-[var(--text-secondary)]">Комментарий-причина <span className="text-[var(--negative)]">*</span></label>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              rows={2}
+              placeholder="Причина принятия или отклонения жалобы"
+              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-[12px] outline-none focus:border-[var(--brand-bright)]"
+            />
+            {error ? <div className="text-[12px] text-[var(--negative)]">{error}</div> : null}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || !comment.trim()}
+                onClick={() => resolve('accepted')}
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#F07A88] px-3 py-[7px] text-[12px] text-white disabled:opacity-60"
+              >
+                {busy ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : <X aria-hidden="true" className="h-3.5 w-3.5" />}
+                Принять жалобу (удалить статью)
+              </button>
+              <button
+                type="button"
+                disabled={busy || !comment.trim()}
+                onClick={() => resolve('rejected')}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-card)] px-3 py-[7px] text-[12px] text-[var(--text-secondary)] disabled:opacity-60"
+              >
+                Отклонить жалобу
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {resolved && complaint.resolution ? (
+        <div className="border-t border-[var(--border)] pt-2 text-[11px] text-[var(--text-muted)]">
+          Решение: {complaint.resolution}
+        </div>
+      ) : null}
     </article>
   )
 }
@@ -888,7 +1015,16 @@ export default function CommunityNewsPage() {
                 Жалоб пока нет.
               </div>
             ) : (
-              complaints.map((complaint) => <ComplaintCard key={complaint.id} complaint={complaint} />)
+              complaints.map((complaint) => (
+                <ComplaintCard
+                  key={complaint.id}
+                  complaint={complaint}
+                  onResolve={(id, status) => {
+                    setComplaints((prev) => prev.filter((c) => c.id !== id))
+                    setTotal((t) => Math.max(0, t - 1))
+                  }}
+                />
+              ))
             )
           ) : posts.length === 0 ? (
             <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] px-6 py-10 text-center text-[13px] text-[var(--text-secondary)]">
