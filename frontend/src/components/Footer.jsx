@@ -4,7 +4,7 @@ import { ShieldCheck, Mail } from 'lucide-react';
 export default function Footer() {
   return (
     <footer className="border-t border-slate-200/80 dark:border-slate-700/80 bg-white/70 dark:bg-slate-900/70 backdrop-blur">
-      <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-4 px-4 py-6 sm:flex-row sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-center gap-4 px-4 py-6 sm:flex-row sm:px-6 lg:px-8">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <ShieldCheck aria-hidden="true" className="h-4 w-4 text-emerald-600" />
           <span>© 2026 MoodNews</span>

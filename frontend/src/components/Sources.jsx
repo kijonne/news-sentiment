@@ -474,26 +474,26 @@ const Sources = () => {
           <table className="min-w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--border)]">
-                <th className="h-[38px] w-[210px] px-2 pb-2 font-mono text-[11px] text-[var(--text-muted)]">
+                <th className="h-[38px] w-[210px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
                   Источник
                 </th>
-                <th className="h-[38px] w-[200px] px-2 pb-2 font-mono text-[11px] text-[var(--text-muted)]">
+                <th className="h-[38px] w-[200px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
                   Сайт
                 </th>
-                <th className="h-[38px] w-[150px] px-2 pb-2 font-mono text-[11px] text-[var(--text-muted)]">
+                <th className="h-[38px] w-[150px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
                   Статус
                 </th>
-                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[11px] text-[var(--text-muted)]">
+                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                   Статей
                 </th>
-                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[11px] text-[var(--text-muted)]">
+                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                   Тон
                 </th>
-                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[11px] text-[var(--text-muted)]">
+                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                   Обновлён
                 </th>
                 {isAdmin ? (
-                  <th className="h-[38px] px-2 pb-2 text-right font-mono text-[11px] text-[var(--text-muted)]">
+                  <th className="h-[38px] px-2 pb-2 text-right font-mono text-[13px] text-[var(--text-muted)]">
                     Действие
                   </th>
                 ) : null}
@@ -533,17 +533,17 @@ const Sources = () => {
                           </span>
                         </div>
                         <div className="flex flex-col gap-0.5">
-                          <p className="text-[13px] font-medium leading-[18px] text-[var(--text-primary)]">
+                          <p className="text-[15px] font-medium leading-[18px] text-[var(--text-primary)]">
                             {source.name}
                           </p>
-                          <p className="text-[10px] text-[var(--text-muted)]">
+                          <p className="text-[12px] text-[var(--text-muted)]">
                             {source.country || source.language.toUpperCase()}
                           </p>
                         </div>
                       </div>
                     </td>
                     <td className="h-[61px] px-2">
-                      <p className="max-w-[200px] truncate text-[12px] leading-[16px] text-[var(--text-secondary)]">
+                      <p className="max-w-[200px] truncate text-[14px] leading-[16px] text-[var(--text-secondary)]">
                         {source.url}
                       </p>
                       {source.rss_url && (
@@ -551,7 +551,7 @@ const Sources = () => {
                           href={source.rss_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#7956FF] hover:underline"
+                          className="mt-1 inline-flex items-center gap-1 text-[13px] text-[#7956FF] hover:underline"
                         >
                           <ExternalLink aria-hidden="true" className="h-3 w-3" strokeWidth={1.5} />
                           RSS
@@ -561,15 +561,15 @@ const Sources = () => {
                     <td className="h-[61px] px-2">
                       <StatusBadge active={source.is_active} />
                     </td>
-                    <td className="h-[61px] whitespace-nowrap px-2 text-center font-mono text-[14px] tabular-nums text-[var(--text-primary)]">
+                    <td className="h-[61px] whitespace-nowrap px-2 text-center font-mono text-[16px] tabular-nums text-[var(--text-primary)]">
                       {formatNumber(source.articles_count)}
                     </td>
-                    <td className="h-[61px] whitespace-nowrap px-2 text-center font-mono text-[13px] tabular-nums">
+                    <td className="h-[61px] whitespace-nowrap px-2 text-center font-mono text-[15px] tabular-nums">
                       <span className={`font-medium ${statusTone(source.avg_score)}`}>
                         {formatScore(source.avg_score)}
                       </span>
                     </td>
-                    <td className="h-[61px] whitespace-nowrap px-2 text-center text-[12px] text-[var(--text-muted)]">
+                    <td className="h-[61px] whitespace-nowrap px-2 text-center text-[14px] text-[var(--text-muted)]">
                       {formatLastUpdate(source.last_article_at)}
                     </td>
                     {isAdmin ? (

@@ -403,7 +403,8 @@ export default function Settings() {
 
   const activeSources = sources.filter((source) => source.is_active)
   const totalSources = sourcesSummary?.total_sources ?? sources.length
-  const visibleSources = activeSources.slice(0, 4)
+  // Показываем все активные источники (при большом списке — со скроллом).
+  const visibleSources = activeSources
 
   const scrollToSection = (id) => {
     setActiveTab(id)
@@ -540,7 +541,7 @@ export default function Settings() {
             Приоритетные издания будут выше в вашей ленте. На расчёт общей статистики это не влияет.
           </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mt-5 grid max-h-[280px] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
             {visibleSources.length === 0 ? (
               <p className="text-xs text-[var(--text-muted)]">Источники появятся после синхронизации ленты.</p>
             ) : (
@@ -582,25 +583,6 @@ export default function Settings() {
             )}
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <LabeledField label="Язык публикаций">
-              <Select
-                id="select-publication-language"
-                value={publicationLanguage}
-                onChange={(value) => persist('mn.publicationLanguage', value, setPublicationLanguage)}
-                options={['Только русский']}
-              />
-            </LabeledField>
-            <LabeledField label="Стартовая тема">
-              <Select
-                id="select-start-topic"
-                value={startTopic}
-                onChange={(value) => persist('mn.startTopic', value, setStartTopic)}
-                options={['Все новости', 'Экономика', 'Технологии и ИИ']}
-              />
-            </LabeledField>
-          </div>
-
           <div className="mt-4 divide-y divide-[var(--border-subtle)]">
             <Toggle
               id="toggle-duplicates"
@@ -610,16 +592,6 @@ export default function Settings() {
               onChange={(value) => persist('mn.hideDuplicates', value, setHideDuplicates)}
             />
           </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/sources')}
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium transition-opacity hover:opacity-80"
-            style={{ color: BRAND_SOFT }}
-          >
-            Управление всеми {totalSources} источниками
-            <span aria-hidden="true">→</span>
-          </button>
         </SectionCard>
 
         {/* 03 — Внешний вид */}
@@ -651,27 +623,6 @@ export default function Settings() {
               })}
             </div>
           </LabeledField>
-
-          <div className="mt-6">
-            <LabeledField label="Плотность интерфейса">
-              <Select
-                id="select-density"
-                value={density}
-                onChange={(value) => persist('mn.density', value, setDensity)}
-                options={['Компактная', 'Комфортная', 'Просторная']}
-              />
-            </LabeledField>
-          </div>
-
-          <div className="mt-4 divide-y divide-[var(--border-subtle)]">
-            <Toggle
-              id="toggle-motion"
-              label="Уменьшить анимацию"
-              description="Меньше движения в графиках и переходах"
-              checked={reduceMotion}
-              onChange={(value) => persist('mn.reduceMotion', value, setReduceMotion)}
-            />
-          </div>
 
           <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-2">
             <div className="flex items-center gap-3">
@@ -711,16 +662,6 @@ export default function Settings() {
             </GhostButton>
           </div>
 
-          <div className="mt-5 divide-y divide-[var(--border-subtle)]">
-            <Toggle
-              id="toggle-2fa"
-              label="Двухфакторная аутентификация"
-              description="Защита входа через приложение-аутентификатор"
-              checked={twoFactor}
-              onChange={handle2FAToggle}
-            />
-          </div>
-
           <div className="mt-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -750,14 +691,6 @@ export default function Settings() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
-            <GhostButton onClick={handleExportData} disabled={exportLoading}>
-              {exportLoading ? (
-                <RefreshCw aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2.2} />
-              ) : (
-                <Download aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
-              )}
-              Экспорт моих данных
-            </GhostButton>
             <GhostButton
               onClick={logout}
               className="border-[var(--negative)]/30 text-[var(--negative)] hover:border-[var(--negative)]/60 hover:text-[var(--negative)]"
