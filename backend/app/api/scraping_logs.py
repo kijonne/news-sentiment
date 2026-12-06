@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import ScrapingLog, NewsSource
 from app.schemas import ScrapingLogResponse, ScrapingLogListResponse
+from app.api.deps import require_moderator
 
 router = APIRouter(prefix="/scraping-logs", tags=["Scraping Logs"])
 
@@ -13,6 +14,7 @@ router = APIRouter(prefix="/scraping-logs", tags=["Scraping Logs"])
 @router.get("", response_model=ScrapingLogListResponse)
 async def list_scraping_logs(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     source_id: int | None = Query(default=None),
@@ -50,6 +52,7 @@ async def list_scraping_logs(
 async def get_scraping_log(
     log_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
 ):
     result = await db.execute(select(ScrapingLog).where(ScrapingLog.id == log_id))
     log = result.scalar_one_or_none()
@@ -63,6 +66,7 @@ async def get_scraping_log(
 async def get_latest_scraping_log_for_source(
     source_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
 ):
     # Verify source exists
     source_result = await db.execute(select(NewsSource).where(NewsSource.id == source_id))

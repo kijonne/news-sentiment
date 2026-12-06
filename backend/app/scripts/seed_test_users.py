@@ -1,5 +1,6 @@
 """Seed test users for each role."""
 import asyncio
+import os
 from app.database import AsyncSessionLocal
 from app.models import User, Role
 from app.config import get_settings
@@ -11,6 +12,12 @@ from app.api.auth import get_password_hash
 
 
 async def seed_test_users():
+    # В production по умолчанию запрещаем создавать предсказуемых пользователей.
+    if settings.ENVIRONMENT == "production" and os.getenv("ALLOW_TEST_SEED") != "true":
+        raise SystemExit(
+            "Отказ: seed_test_users запрещён в production. "
+            "Установите ALLOW_TEST_SEED=true только для явной локальной отладки."
+        )
     async with AsyncSessionLocal() as db:
         # Ensure roles exist
         result = await db.execute(select(Role))

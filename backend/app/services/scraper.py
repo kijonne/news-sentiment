@@ -2,9 +2,9 @@ import asyncio
 import logging
 from datetime import datetime
 from typing import Optional
+from urllib.parse import urljoin
 import feedparser
 from bs4 import BeautifulSoup
-import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from app.services.classifier import classify
 from app.services.anomaly_detector import check_anomalies
 from app.websocket import manager
 from app.validation import is_valid_http_url
+from app.services.safe_fetch import fetch_public_url, UnsafeURLError
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -160,10 +161,8 @@ class ScraperService:
             return []
 
         try:
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                response = await client.get(source.rss_url)
-                response.raise_for_status()
-                feed = feedparser.parse(response.text)
+            data, _ = await fetch_public_url(source.rss_url)
+            feed = feedparser.parse(data)
 
             articles = []
             for entry in feed.entries[:50]:
@@ -185,16 +184,14 @@ class ScraperService:
 
     async def fetch_html(self, source: NewsSource) -> list[dict]:
         try:
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                response = await client.get(source.url)
-                response.raise_for_status()
-                soup = BeautifulSoup(response.text, "html.parser")
+            data, _ = await fetch_public_url(source.url)
+            soup = BeautifulSoup(data, "html.parser")
 
             articles = []
             for link in soup.find_all("a", href=True)[:50]:
                 href = link["href"]
                 if not href.startswith("http"):
-                    href = httpx.URL(source.url).join(href).human_repr()
+                    href = urljoin(source.url, href)
 
                 title = link.get_text(strip=True)
                 if len(title) < 10:

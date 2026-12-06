@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import SentimentAnalysis, Article, UserArticle
 from app.schemas import SentimentAnalysisResponse, SentimentAnalysisListResponse
+from app.api.deps import require_moderator
 
 router = APIRouter(prefix="/sentiment-analysis", tags=["Sentiment Analysis"])
 
@@ -13,6 +14,7 @@ router = APIRouter(prefix="/sentiment-analysis", tags=["Sentiment Analysis"])
 @router.get("", response_model=SentimentAnalysisListResponse)
 async def list_sentiment_analyses(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     article_id: int | None = Query(default=None),
@@ -60,6 +62,7 @@ async def list_sentiment_analyses(
 async def get_latest_sentiment_for_article(
     article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
 ):
     result = await db.execute(
         select(SentimentAnalysis)
@@ -77,6 +80,7 @@ async def get_latest_sentiment_for_article(
 async def get_latest_sentiment_for_user_article(
     user_article_id: int,
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
 ):
     result = await db.execute(
         select(SentimentAnalysis)
@@ -93,6 +97,7 @@ async def get_latest_sentiment_for_user_article(
 @router.get("/models")
 async def get_available_models(
     db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated = Depends(require_moderator),
 ):
     result = await db.execute(
         select(func.distinct(SentimentAnalysis.model_name), func.distinct(SentimentAnalysis.model_version))

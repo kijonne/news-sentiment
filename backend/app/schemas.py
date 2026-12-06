@@ -8,7 +8,7 @@ from app.validation import contains_dangerous, is_meaningless_title, meaningful_
 class CommunityPostBase(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     excerpt: Optional[str] = Field(default=None, max_length=500)
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=100000)
     image_url: Optional[str] = Field(default=None, max_length=1000)
     tags: Optional[str] = Field(default=None, max_length=500)
 
@@ -528,8 +528,8 @@ class SentimentBySource(BaseModel):
 
 class UserArticleBase(BaseModel):
     title: str = Field(min_length=1, max_length=500)
-    content: str = Field(min_length=1)
-    summary: Optional[str] = None
+    content: str = Field(min_length=1, max_length=100000)
+    summary: Optional[str] = Field(default=None, max_length=2000)
     url: Optional[str] = Field(default=None, max_length=1000)
     type: UserArticleType = UserArticleType.ARTICLE
     category_id: Optional[int] = None
@@ -593,7 +593,7 @@ class UserArticleListResponse(BaseModel):
 # ============================================================
 
 class CommentBase(BaseModel):
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=2000)
 
     @field_validator("content")
     @classmethod
@@ -670,7 +670,7 @@ class FavoriteResponse(BaseModel):
 # ============================================================
 
 class ComplaintBase(BaseModel):
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=2000)
 
 
 class ComplaintCreate(ComplaintBase):

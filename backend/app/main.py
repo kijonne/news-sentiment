@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+from jose import JWTError, jwt
+from sqlalchemy import select
 
 from app.config import get_settings
 from app.api import auth, analytics, profile, privacy, sources, community
@@ -14,11 +16,13 @@ from app.api import scraping_logs, currency_rates, sentiment_analysis
 from app.database import init_db, close_db, AsyncSessionLocal, seed_initial_roles
 from app.api.deps import require_admin, require_moderator
 from app.rate_limit import rate_limit
+from app.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.services.scraper import scraper_service, seed_initial_sources
 from app.services.parsers import parse_all_sources
 from app.services import cbr_service as cbr_service_module
 from app.services.currency_service import currency_rate_service
 from app.websocket import manager
+from app.models import User
 
 settings = get_settings()
 
@@ -134,7 +138,15 @@ app = FastAPI(
     description="News Sentiment Analysis API",
     version="1.0.0",
     lifespan=lifespan,
+    # В production публичная документация/Swagger отключены.
+    docs_url=None if settings.ENVIRONMENT == "production" else "/docs",
+    redoc_url=None if settings.ENVIRONMENT == "production" else "/redoc",
+    openapi_url=None if settings.ENVIRONMENT == "production" else "/openapi.json",
 )
+
+# Security-заголовки (внутренний слой) и лимит тела запроса (внешний слой).
+app.add_middleware(SecurityHeadersMiddleware, environment=settings.ENVIRONMENT)
+app.add_middleware(BodySizeLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -167,6 +179,38 @@ app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    # Проверка Origin (защита от Cross-Site WebSocket Hijacking).
+    origin = websocket.headers.get("origin")
+    if origin and origin not in settings.CORS_ORIGINS:
+        await websocket.close(code=1008)
+        return
+
+    # Токен: заголовок Authorization (non-browser) или query-параметр token.
+    token = websocket.headers.get("authorization")
+    if not token:
+        token = websocket.query_params.get("token")
+    if token and token.lower().startswith("bearer "):
+        token = token[7:]
+    if not token:
+        await websocket.close(code=1008)
+        return
+
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        email = payload.get("sub")
+        if not email:
+            raise ValueError("no sub")
+    except (JWTError, ValueError):
+        await websocket.close(code=1008)
+        return
+
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(select(User).where(User.email.ilike(email)))
+        user = result.scalar_one_or_none()
+    if not user or not user.is_active:
+        await websocket.close(code=1008)
+        return
+
     await manager.connect(websocket)
     try:
         while True:
