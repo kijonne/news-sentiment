@@ -78,10 +78,17 @@ const StatusBadge = ({ active }) => (
 )
 
 function ActionMenu({ position, source, onClose, onToggle, onEdit, onDelete }) {
+  // Ограничиваем позицию, чтобы меню не уезжало за пределы окна.
+  const MENU_WIDTH = 200
+  const MENU_HEIGHT = 220
+  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024
+  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 768
+  const left = Math.max(8, Math.min(position.x, viewportW - MENU_WIDTH - 8))
+  const top = Math.max(8, Math.min(position.y, viewportH - MENU_HEIGHT - 8))
   return (
     <div
       className="fixed z-50 rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl py-2"
-      style={{ left: position.x, top: position.y }}
+      style={{ left, top }}
     >
           <button
             type="button"
@@ -471,29 +478,29 @@ const Sources = () => {
 
         {/* Table (desktop) */}
         <div className="mt-4 hidden overflow-x-auto md:block">
-          <table className="min-w-full border-collapse text-left">
+          <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--border)]">
-                <th className="h-[38px] w-[210px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
+                <th className="h-[38px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
                   Источник
                 </th>
-                <th className="h-[38px] w-[200px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
+                <th className="h-[38px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
                   Сайт
                 </th>
-                <th className="h-[38px] w-[150px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
+                <th className="h-[38px] px-2 pb-2 font-mono text-[13px] text-[var(--text-muted)]">
                   Статус
                 </th>
-                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
+                <th className="h-[38px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                   Статей
                 </th>
-                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
+                <th className="h-[38px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                   Тон
                 </th>
-                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
+                <th className="h-[38px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                   Обновлён
                 </th>
                 {isAdmin ? (
-                  <th className="h-[38px] px-2 pb-2 text-right font-mono text-[13px] text-[var(--text-muted)]">
+                  <th className="h-[38px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[13px] text-[var(--text-muted)]">
                     Действие
                   </th>
                 ) : null}
@@ -525,7 +532,7 @@ const Sources = () => {
               ) : (
                 rows.map((source) => (
                   <tr key={source.id} className="hover:bg-[var(--bg-card-hover)] transition-colors">
-                    <td className="flex h-[61px] items-center gap-4 px-2">
+                    <td className="h-[61px] px-2">
                       <div className="flex items-center gap-3">
                         <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--mood-surface-3)]">
                           <span className="text-[17px] font-bold text-[var(--text-primary)]">
@@ -573,7 +580,7 @@ const Sources = () => {
                       {formatLastUpdate(source.last_article_at)}
                     </td>
                     {isAdmin ? (
-                      <td className="h-[61px] px-2 text-right">
+                      <td className="h-[61px] px-2 text-center">
                         <div className="relative inline-block">
                           <button
                             type="button"
@@ -766,7 +773,7 @@ const Sources = () => {
           <button
             type="submit"
             disabled={addSubmitting}
-            className="shrink-0 h-[44px] rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 text-[13px] text-white transition-colors disabled:opacity-50 disabled:pointer-events-none hover:bg-[#6a4fd9] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 h-[44px] rounded-[6px] bg-[var(--mood-accent)] border border-[var(--mood-accent)] px-4 text-[13px] text-white transition-colors disabled:opacity-50 disabled:pointer-events-none hover:bg-[#6a4fd9] focus:outline-none focus:ring-2 focus:ring-[var(--mood-accent)]/40"
           >
             <Plus aria-hidden="true" className="h-[15px] w-[15px]" />
             Добавить

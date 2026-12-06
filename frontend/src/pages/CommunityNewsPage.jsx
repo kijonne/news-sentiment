@@ -11,11 +11,11 @@ import { ru } from 'date-fns/locale'
 // Базовые вкладки. Доступность определяется ролью пользователя.
 const TABS = [
   { id: 'all', label: 'Все публикации', roles: ['authorized', 'contributor', 'moderator', 'admin'] },
-  { id: 'published', label: 'Опубликовано', roles: ['admin'] },
   { id: 'pending', label: 'На модерации', roles: ['moderator', 'admin'] },
-  { id: 'my', label: 'Мои посты', roles: ['contributor', 'admin'] },
   { id: 'complaints', label: 'Жалобы', roles: ['moderator', 'admin'] },
   { id: 'moderated', label: 'Одобренные мной', roles: ['moderator', 'admin'] },
+  { id: 'published', label: 'Опубликовано', roles: ['admin'] },
+  { id: 'my', label: 'Мои посты', roles: ['contributor', 'admin'] },
   { id: 'favorites', label: 'Избранное', roles: ['authorized', 'contributor', 'moderator', 'admin'] },
 ]
 
