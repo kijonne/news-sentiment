@@ -474,33 +474,35 @@ const Sources = () => {
           <table className="min-w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--border)]">
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] w-[210px]">
+                <th className="h-[38px] w-[210px] px-2 pb-2 font-mono text-[11px] text-[var(--text-muted)]">
                   Источник
                 </th>
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] w-[194px]">
+                <th className="h-[38px] w-[200px] px-2 pb-2 font-mono text-[11px] text-[var(--text-muted)]">
                   Сайт
                 </th>
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] w-[145px]">
+                <th className="h-[38px] w-[150px] px-2 pb-2 font-mono text-[11px] text-[var(--text-muted)]">
                   Статус
                 </th>
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] w-[90px] text-right">
+                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[11px] text-[var(--text-muted)]">
                   Статей
                 </th>
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] w-[90px] text-right">
+                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[11px] text-[var(--text-muted)]">
                   Тон
                 </th>
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] w-[120px]">
+                <th className="h-[38px] w-[120px] whitespace-nowrap px-2 pb-2 text-center font-mono text-[11px] text-[var(--text-muted)]">
                   Обновлён
                 </th>
-                <th className="h-[36px] px-0 pb-2 font-mono text-[9px] text-[var(--text-muted)] text-right">
-                  Действие
-                </th>
+                {isAdmin ? (
+                  <th className="h-[38px] px-2 pb-2 text-right font-mono text-[11px] text-[var(--text-muted)]">
+                    Действие
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="h-[220px] text-center">
+                  <td colSpan={isAdmin ? 7 : 6} className="h-[220px] px-2 text-center">
                     {filterMode !== 'active' ? (
                       <>
                         <p className="text-[var(--text-muted)]">По заданным фильтрам источники не найдены</p>
@@ -523,25 +525,25 @@ const Sources = () => {
               ) : (
                 rows.map((source) => (
                   <tr key={source.id} className="hover:bg-[var(--bg-card-hover)] transition-colors">
-                    <td className="h-[61px] px-0 gap-4 flex items-center">
+                    <td className="flex h-[61px] items-center gap-4 px-2">
                       <div className="flex items-center gap-3">
-                        <div className="h-[32px] w-[32px] shrink-0 rounded-[6px] bg-[var(--mood-surface-3)] border border-[var(--border)] flex items-center justify-center">
-                          <span className="font-bold text-[17px] text-[var(--text-primary)]">
+                        <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--mood-surface-3)]">
+                          <span className="text-[17px] font-bold text-[var(--text-primary)]">
                             {initialsOf(source.name)}
                           </span>
                         </div>
                         <div className="flex flex-col gap-0.5">
-                          <p className="text-[12px] font-medium leading-[18px] text-[var(--text-primary)]">
+                          <p className="text-[13px] font-medium leading-[18px] text-[var(--text-primary)]">
                             {source.name}
                           </p>
-                          <p className="text-[9px] text-[var(--text-muted)]">
+                          <p className="text-[10px] text-[var(--text-muted)]">
                             {source.country || source.language.toUpperCase()}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="h-[61px] px-0">
-                      <p className="text-[11px] leading-[16px] text-[var(--text-secondary)] truncate max-w-[194px]">
+                    <td className="h-[61px] px-2">
+                      <p className="max-w-[200px] truncate text-[12px] leading-[16px] text-[var(--text-secondary)]">
                         {source.url}
                       </p>
                       {source.rss_url && (
@@ -549,29 +551,29 @@ const Sources = () => {
                           href={source.rss_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-1 inline-flex items-center gap-1 text-[10px] text-[#7956FF] hover:underline"
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#7956FF] hover:underline"
                         >
                           <ExternalLink aria-hidden="true" className="h-3 w-3" strokeWidth={1.5} />
                           RSS
                         </a>
                       )}
                     </td>
-                    <td className="h-[61px] px-0">
+                    <td className="h-[61px] px-2">
                       <StatusBadge active={source.is_active} />
                     </td>
-                    <td className="h-[61px] px-0 font-mono text-[13px] text-[var(--text-primary)] tabular-nums text-right">
+                    <td className="h-[61px] whitespace-nowrap px-2 text-center font-mono text-[14px] tabular-nums text-[var(--text-primary)]">
                       {formatNumber(source.articles_count)}
                     </td>
-                    <td className="h-[61px] px-0 font-mono text-[12px] tabular-nums text-right">
+                    <td className="h-[61px] whitespace-nowrap px-2 text-center font-mono text-[13px] tabular-nums">
                       <span className={`font-medium ${statusTone(source.avg_score)}`}>
                         {formatScore(source.avg_score)}
                       </span>
                     </td>
-                    <td className="h-[61px] px-0 text-[10px] text-[var(--text-muted)]">
+                    <td className="h-[61px] whitespace-nowrap px-2 text-center text-[12px] text-[var(--text-muted)]">
                       {formatLastUpdate(source.last_article_at)}
                     </td>
-                    <td className="h-[61px] px-0 text-right">
-                      {isAdmin ? (
+                    {isAdmin ? (
+                      <td className="h-[61px] px-2 text-right">
                         <div className="relative inline-block">
                           <button
                             type="button"
@@ -581,13 +583,13 @@ const Sources = () => {
                               const rect = event.currentTarget.getBoundingClientRect()
                               setMenu({ x: rect.left, y: rect.top - 8, source })
                             }}
-                            className="h-[17px] w-[17px] shrink-0 rounded p-1 text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)]"
+                            className="h-[17px] w-[17px] shrink-0 rounded p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)]"
                           >
                             <EllipsisVertical aria-hidden="true" className="h-[17px] w-[17px]" strokeWidth={1.5} />
                           </button>
                         </div>
-                      ) : null}
-                    </td>
+                      </td>
+                    ) : null}
                   </tr>
                 ))
               )}
@@ -682,7 +684,7 @@ const Sources = () => {
               ? `Показано ${inactiveTotal} из ${total} (страница 1)`
               : total > 0
                 ? `Показано ${from}–${to} из ${total}`
-                : 'Показано 0 из 0'}
+                : 'Показано 0 из 0'}{' '}
             источников
           </div>
           {!isInactiveMode && totalPages > 1 && (

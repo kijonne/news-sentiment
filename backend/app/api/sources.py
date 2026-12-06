@@ -51,7 +51,7 @@ async def list_sources(
             )
         )
 
-    count_q = select(func.count(NewsSource.id)).select_from(base.subquery())
+    count_q = select(func.count()).select_from(base.subquery())
     total = (await db.execute(count_q)).scalar_one()
     total_pages = (total + page_size - 1) // page_size if total > 0 else 0
 
