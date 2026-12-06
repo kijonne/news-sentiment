@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import api from './api'
+import api, { setAccessToken, getAccessToken, refreshAccess } from './api'
 
 const AuthContext = createContext(null)
 
@@ -11,28 +11,17 @@ export function AuthProvider({ children }) {
   const location = useLocation()
 
   const fetchUser = useCallback(async () => {
-    const token = localStorage.getItem('token')
-    if (!token) {
-      setLoading(false)
-      return
-    }
     try {
+      // Восстановление сессии после перезагрузки: если access-токена нет в
+      // памяти, пытаемся получить его через refresh (HttpOnly cookie).
+      if (!getAccessToken()) {
+        await refreshAccess()
+      }
       const response = await api.get('/profile', { timeout: 8000 })
       setUser(response.data)
-    } catch (error) {
-      // 401 обрабатывается перехватчиком api.js (сброс токена + событие).
-      if (error?.response?.status === 401) {
-        setUser(null)
-        return
-      }
-      try {
-        const response = await api.get('/auth/me', { timeout: 8000 })
-        setUser(response.data)
-      } catch {
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-        setUser(null)
-      }
+    } catch {
+      // 401/неудачный refresh обрабатываются перехватчиком api.js.
+      setUser(null)
     } finally {
       setLoading(false)
     }
@@ -57,6 +46,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handler = () => {
       setUser(null)
+      setAccessToken(null)
       if (location.pathname !== '/login' && location.pathname !== '/register') {
         navigate('/login', { replace: true })
       }
@@ -72,7 +62,7 @@ export function AuthProvider({ children }) {
     const response = await api.post('/auth/login', formData, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
-    localStorage.setItem('token', response.data.access_token)
+    setAccessToken(response.data.access_token)
     await fetchUser()
     return response.data
   }
@@ -93,16 +83,21 @@ export function AuthProvider({ children }) {
     const response = await api.post('/auth/login', formData, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     })
-    localStorage.setItem('token', response.data.access_token)
+    setAccessToken(response.data.access_token)
     await fetchUser()
     return response.data
   }
 
-  const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    sessionStorage.setItem('logout_shown', '1')
+  const logout = async () => {
+    try {
+      // Отзыв текущей серверной сессии (CSRF-заголовок добавит интерцептор).
+      await api.post('/auth/logout')
+    } catch {
+      /* ignore — локальная очистка выполняется в любом случае */
+    }
+    setAccessToken(null)
     setUser(null)
+    sessionStorage.setItem('logout_shown', '1')
     navigate('/login', { replace: true })
   }
 

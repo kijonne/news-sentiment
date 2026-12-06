@@ -50,7 +50,16 @@ class Settings(BaseSettings):
         return self
 
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30 * 24 * 60  # 30 days
+    # Access token — короткоживущий (15 минут).
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    # Refresh token — непрозрачный, 7 дней.
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # Cookie refresh-токена.
+    REFRESH_COOKIE_NAME: str = "moodnews_rt"
+    REFRESH_COOKIE_PATH: str = "/api/auth"
+    CSRF_COOKIE_NAME: str = "moodnews_csrf"
+    # Secure-cookie включается только в production (в dev http).
+    COOKIE_SECURE: bool = False
 
     SCRAPER_INTERVAL_MINUTES: int = 30
     SENTIMENT_BATCH_SIZE: int = 50

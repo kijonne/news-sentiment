@@ -460,3 +460,35 @@ class SentimentAnalysis(Base):
         CheckConstraint("sentiment_score >= -1 AND sentiment_score <= 1", name="sentiment_analysis_score_check"),
         CheckConstraint("confidence IS NULL OR (confidence >= 0 AND confidence <= 1)", name="sentiment_analysis_confidence_check"),
     )
+
+
+class RefreshToken(Base):
+    """Серверная сессия (refresh-токен). Хранится только хеш токена."""
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # SHA-256 хеш непрозрачного refresh-токена (открытый токен НЕ хранится).
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    # Идентификатор цепочки ротации (UUID): все токены одной сессии.
+    family_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by: Mapped[int | None] = mapped_column(
+        ForeignKey("refresh_tokens.id", ondelete="SET NULL"), nullable=True
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User"] = relationship(lazy="selectin")
+
+    __table_args__ = (
+        Index("ix_refresh_tokens_user_revoked", "user_id", "revoked_at"),
+        Index("ix_refresh_tokens_family", "family_id"),
+    )

@@ -91,8 +91,8 @@ export default function PrivacyPage() {
 
           <p className="text-sm leading-relaxed text-slate-600">
             Данные хранятся в базе данных PostgreSQL. Аватары хранятся в файловой системе
-            сервера. JWT-токен для аутентификации хранится в localStorage браузера.
-            Сессии не используют cookies.
+            сервера. Короткоживущий access-токен хранится только в памяти браузера,
+            а refresh-токен — в защищённой HttpOnly-cookie. Сторонние cookies не используются.
           </p>
         </section>
 
@@ -120,8 +120,9 @@ export default function PrivacyPage() {
           </h2>
 
           <p className="text-sm leading-relaxed text-slate-600">
-            Сервис использует <strong>localStorage</strong> браузера для хранения JWT-токена
-            аутентификации и пользовательских настроек интерфейса (тема оформления).
+            Сервис использует <strong>localStorage</strong> браузера для хранения
+            пользовательских настроек интерфейса (тема оформления). Refresh-токен
+            аутентификации хранится в HttpOnly-cookie и недоступен JavaScript.
             Сторонние cookies и системы аналитики не используются.
           </p>
         </section>

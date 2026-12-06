@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 from app.database import get_db
 from app.models import User, Role
 from app.schemas import ProfileResponse, ProfileUpdate
-from app.api.auth import get_current_active_user
+from app.api.auth import get_current_active_user, revoke_all_user_tokens
 from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/api/profile", tags=["Profile"])
@@ -289,5 +289,7 @@ async def delete_account(
     current_user.is_active = False
     current_user.updated_at = datetime.utcnow()
     db.add(current_user)
+    # Деактивация завершает все активные сессии пользователя.
+    await revoke_all_user_tokens(db, current_user.id)
     await db.commit()
     return {"message": "Account deactivated successfully"}
