@@ -18,6 +18,7 @@ const BREADCRUMBS = {
 function resolveBreadcrumb(pathname) {
   if (BREADCRUMBS[pathname]) return BREADCRUMBS[pathname]
   if (pathname.startsWith('/news/')) return ['Главная', 'Новость']
+  if (pathname.startsWith('/community/posts/')) return ['Главная', 'Новости сообщества', 'Публикация']
   return ['Главная']
 }
 

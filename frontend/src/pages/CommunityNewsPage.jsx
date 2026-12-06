@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Loader2, PenLine, Search, Heart, MessageCircle, Bookmark, ChevronLeft, ChevronRight, Plus, ChevronDown, AlertCircle, Check, X, Send } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Loader2, PenLine, Search, Heart, MessageCircle, Bookmark, ChevronLeft, ChevronRight, Plus, ChevronDown, AlertCircle, Check, X, Trash2, Pencil } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import api from '../hooks/api'
 import { useToast } from '../components/ToastProvider'
+import CommentsSection from '../components/CommentsSection'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { ru } from 'date-fns/locale'
 
@@ -59,8 +61,8 @@ function StatusBadge({ status }) {
   )
 }
 
-function PostCard({ post, showImageInFeed = false, canModerate = false, onModerate, onUpdate }) {
-  const [expanded, setExpanded] = useState(false)
+function PostCard({ post, showImageInFeed = false, canModerate = false, onModerate, onUpdate, onDeleted, currentUser, canDeleteAny = false }) {
+  const navigate = useNavigate()
   const [rejecting, setRejecting] = useState(false)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,25 +74,109 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
   const [likeBusy, setLikeBusy] = useState(false)
   const [favBusy, setFavBusy] = useState(false)
 
-  // Комментарии
+  // Комментарии (загрузка/отправка — в компоненте CommentsSection)
   const [commentsOpen, setCommentsOpen] = useState(false)
-  const [comments, setComments] = useState([])
-  const [commentsLoading, setCommentsLoading] = useState(false)
-  const [commentsError, setCommentsError] = useState(null)
-  const [newComment, setNewComment] = useState('')
-  const [submittingComment, setSubmittingComment] = useState(false)
   const [commentsCount, setCommentsCount] = useState(post.comments_count || 0)
+
+  // Меню действий с публикацией
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [menuError, setMenuError] = useState(null)
+  const menuRef = useRef(null)
+
+  // Редактирование публикации
+  const [editing, setEditing] = useState(false)
+  const [editForm, setEditForm] = useState({ title: post.title, excerpt: post.excerpt || '', content: post.content, tags: post.tags || '', image_url: post.image_url || '' })
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState(null)
 
   const authorName = post.author?.name || 'Пользователь'
   const initials = getInitials(authorName)
   const excerpt = post.excerpt || post.content?.slice(0, 200)
-  // Картинка видна в ленте только у самой популярной публикации,
-  // у остальных — только при раскрытии.
-  const showImage = expanded || showImageInFeed
+  // Картинка видна в ленте только у самой популярной публикации.
+  const showImage = showImageInFeed
   const canReview = canModerate && post.status === 'pending'
+  // Удалять/редактировать публикацию может только её автор (а также модератор/админ).
+  const isOwn = Boolean(currentUser && post.author && post.author.id === currentUser.id)
+  const canManagePost = isOwn || canDeleteAny
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [menuOpen])
+
+  const handleDeletePost = async () => {
+    if (deleting) return
+    setDeleting(true)
+    setMenuError(null)
+    try {
+      await api.delete(`/community/posts/${post.id}`)
+      setMenuOpen(false)
+      if (onDeleted) onDeleted(post.id)
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      setMenuError(Array.isArray(detail) ? detail[0]?.msg || 'Не удалось удалить' : detail || 'Не удалось удалить публикацию')
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const patchPost = (patch) => {
     if (onUpdate) onUpdate(post.id, patch)
+  }
+
+  const openEdit = () => {
+    setMenuOpen(false)
+    setEditError(null)
+    setEditForm({ title: post.title, excerpt: post.excerpt || '', content: post.content, tags: post.tags || '', image_url: post.image_url || '' })
+    setEditing(true)
+  }
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault()
+    if (savingEdit) return
+    setEditError(null)
+    const title = editForm.title.trim()
+    const content = editForm.content.trim()
+    if (/<\s*script|javascript\s*:|<\s*iframe/i.test(title + ' ' + content)) {
+      setEditError('Публикация содержит недопустимые конструкции')
+      return
+    }
+    if ((title.match(/[A-Za-zА-Яа-яЁё]/g) || []).length < 3 || new Set(title.toLowerCase()).size <= 1) {
+      setEditError('Заголовок должен быть осмысленным: минимум 3 буквы, а не набор повторяющихся символов')
+      return
+    }
+    if (!content) {
+      setEditError('Введите текст публикации')
+      return
+    }
+    setSavingEdit(true)
+    try {
+      const res = await api.put(`/community/posts/${post.id}`, {
+        title,
+        excerpt: editForm.excerpt || undefined,
+        content,
+        image_url: editForm.image_url || undefined,
+        tags: editForm.tags || undefined,
+      })
+      patchPost({
+        title: res.data.title,
+        excerpt: res.data.excerpt,
+        content: res.data.content,
+        image_url: res.data.image_url,
+        tags: res.data.tags,
+      })
+      setEditing(false)
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      setEditError(Array.isArray(detail) ? detail[0]?.msg || 'Не удалось сохранить' : detail || 'Не удалось сохранить изменения')
+    } finally {
+      setSavingEdit(false)
+    }
   }
 
   const handleDecision = async (action) => {
@@ -147,45 +233,93 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
     }
   }
 
-  const loadComments = async () => {
-    setCommentsLoading(true)
-    setCommentsError(null)
-    try {
-      const res = await api.get(`/comments/article/${post.id}`)
-      setComments(res.data.items || [])
-      setCommentsCount(res.data.total || 0)
-    } catch {
-      setCommentsError('Не удалось загрузить комментарии')
-    } finally {
-      setCommentsLoading(false)
-    }
-  }
-
   const toggleComments = () => {
-    const next = !commentsOpen
-    setCommentsOpen(next)
-    if (next && !comments.length) loadComments()
+    setCommentsOpen((v) => !v)
   }
 
-  const submitComment = async (e) => {
-    e.preventDefault()
-    const text = newComment.trim()
-    if (!text || submittingComment) return
-    setSubmittingComment(true)
-    try {
-      const res = await api.post('/comments', { user_article_id: post.id, content: text })
-      setComments((prev) => [...prev, res.data])
-      setNewComment('')
-      setCommentsCount((c) => {
-        const next = c + 1
-        patchPost({ comments_count: next })
-        return next
-      })
-    } catch (err) {
-      setCommentsError(err?.response?.data?.detail || 'Не удалось отправить комментарий')
-    } finally {
-      setSubmittingComment(false)
-    }
+  if (editing) {
+    return (
+      <form onSubmit={handleSaveEdit} className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="text-[15px] font-medium text-[var(--text-primary)]">Редактирование публикации</div>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            aria-label="Закрыть редактирование"
+            className="text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+        {editError ? <div className="text-[12px] text-[var(--negative)]">{editError}</div> : null}
+        <div className="space-y-2">
+          <label className="text-[12px] text-[var(--text-secondary)]">Заголовок</label>
+          <input
+            value={editForm.title}
+            onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
+            required
+            maxLength={500}
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-[12px] text-[13px] outline-none focus:border-[var(--brand-bright)]"
+          />
+        </div>
+        <div className="space-y-2">
+          <label className="text-[12px] text-[var(--text-secondary)]">Краткое описание</label>
+          <input
+            value={editForm.excerpt}
+            onChange={(e) => setEditForm((f) => ({ ...f, excerpt: e.target.value }))}
+            maxLength={500}
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-[12px] text-[13px] outline-none"
+          />
+        </div>
+        <div className="space-y-2">
+          <label className="text-[12px] text-[var(--text-secondary)]">Текст публикации</label>
+          <textarea
+            value={editForm.content}
+            onChange={(e) => setEditForm((f) => ({ ...f, content: e.target.value }))}
+            required
+            rows={8}
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-[12px] text-[13px] outline-none"
+          />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-2">
+            <label className="text-[12px] text-[var(--text-secondary)]">Теги/рубрика</label>
+            <input
+              value={editForm.tags}
+              onChange={(e) => setEditForm((f) => ({ ...f, tags: e.target.value }))}
+              maxLength={500}
+              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-[12px] text-[13px] outline-none"
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="text-[12px] text-[var(--text-secondary)]">Обложка (URL)</label>
+            <input
+              value={editForm.image_url}
+              onChange={(e) => setEditForm((f) => ({ ...f, image_url: e.target.value }))}
+              maxLength={1000}
+              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-[12px] text-[13px] outline-none"
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="submit"
+            disabled={savingEdit}
+            className="inline-flex items-center gap-2 rounded-md bg-[var(--brand)] px-4 py-[8px] text-[12px] text-white disabled:opacity-60"
+          >
+            {savingEdit ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Check aria-hidden="true" className="h-4 w-4" />}
+            Сохранить изменения
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-[8px] text-[12px] text-[var(--text-secondary)]"
+          >
+            Отмена
+          </button>
+        </div>
+      </form>
+    )
   }
 
   return (
@@ -204,18 +338,53 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
               {post.published_at ? formatDate(post.published_at) : formatDate(post.created_at)}
             </div>
           </div>
-          <button type="button" aria-label="Действия с публикацией" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <circle cx="12" cy="12" r="1" />
-              <circle cx="19" cy="12" r="1" />
-              <circle cx="5" cy="12" r="1" />
-            </svg>
-          </button>
+          {canManagePost ? (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                aria-label="Действия с публикацией"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" />
+                  <circle cx="5" cy="12" r="1" />
+                </svg>
+              </button>
+              {menuOpen ? (
+                <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-md border border-[var(--border)] bg-[var(--bg-card)] py-1 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={openEdit}
+                    disabled={deleting}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-hover)] disabled:opacity-60"
+                  >
+                    <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                    Редактировать
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeletePost}
+                    disabled={deleting}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] text-[var(--negative)] transition-colors hover:bg-[var(--bg-card-hover)] disabled:opacity-60"
+                  >
+                    {deleting ? (
+                      <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    )}
+                    Удалить публикацию
+                  </button>
+                  {menuError ? <div className="px-3 py-1 text-[11px] text-[var(--negative)]">{menuError}</div> : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <h3 className="text-[25px] leading-[125%] text-[var(--text-primary)]">{post.title}</h3>
-        {expanded ? (
-          <p className="text-[13px] leading-[150%] text-[var(--text-secondary)] whitespace-pre-line">{post.content}</p>
-        ) : excerpt ? (
+        {excerpt ? (
           <p className="text-[13px] leading-[150%] text-[var(--text-secondary)] line-clamp-3">{excerpt}</p>
         ) : null}
         <div className="flex items-center justify-between">
@@ -249,10 +418,10 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
           <div className="flex items-center gap-[12px]">
             <button
               type="button"
-              onClick={() => setExpanded((v) => !v)}
+              onClick={() => navigate(`/community/posts/${post.id}`)}
               className="text-[var(--brand-bright)] hover:underline"
             >
-              {expanded ? 'Свернуть' : 'Читать полностью'}
+              Читать полностью
             </button>
             <button
               type="button"
@@ -269,50 +438,17 @@ function PostCard({ post, showImageInFeed = false, canModerate = false, onModera
         </div>
 
         {commentsOpen ? (
-          <div className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] p-3 space-y-3">
-            <div className="text-[12px] font-medium text-[var(--text-primary)]">Комментарии</div>
-            {commentsLoading ? (
-              <div className="flex justify-center py-3">
-                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin text-[var(--brand-bright)]" />
-              </div>
-            ) : commentsError ? (
-              <div className="text-[12px] text-[var(--negative)]">{commentsError}</div>
-            ) : comments.length === 0 ? (
-              <div className="text-[12px] text-[var(--text-muted)]">Пока нет комментариев. Будьте первым!</div>
-            ) : (
-              <div className="space-y-3 max-h-[260px] overflow-y-auto">
-                {comments.map((c) => (
-                  <div key={c.id} className="flex gap-2">
-                    <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-[var(--mood-accent-soft)] text-[9px] text-[var(--brand-bright)]">
-                      {getInitials(c.author?.name)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] text-[var(--text-primary)]">
-                        {c.author?.name || 'Пользователь'}
-                        <span className="ml-2 text-[10px] text-[var(--text-muted)]">{formatDate(c.created_at)}</span>
-                      </div>
-                      <div className="text-[12px] leading-[150%] text-[var(--text-secondary)] whitespace-pre-line">{c.content}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <form onSubmit={submitComment} className="flex items-center gap-2">
-              <input
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Написать комментарий..."
-                className="flex-1 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-[12px] outline-none focus:border-[var(--brand-bright)]"
-              />
-              <button
-                type="submit"
-                disabled={submittingComment || !newComment.trim()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-3 py-2 text-[12px] text-white disabled:opacity-50"
-              >
-                {submittingComment ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : <Send aria-hidden="true" className="h-3.5 w-3.5" />}
-                Отправить
-              </button>
-            </form>
+          <div className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] p-3">
+            <CommentsSection
+              articleId={post.id}
+              initialCount={commentsCount}
+              onCountChange={(next) => {
+                setCommentsCount(next)
+                patchPost({ comments_count: next })
+              }}
+              currentUser={currentUser}
+              canDeleteAny={canDeleteAny}
+            />
           </div>
         ) : null}
 
@@ -483,13 +619,30 @@ export default function CommunityNewsPage() {
   const handleCreate = async (e) => {
     e.preventDefault()
     if (!user) return
-    setCreating(true)
     setCreateError(null)
+
+    // Клиентская валидация (дублирует серверную).
+    const title = form.title.trim()
+    const content = form.content.trim()
+    if (/<\s*script|javascript\s*:|<\s*iframe/i.test(title + ' ' + content)) {
+      setCreateError('Публикация содержит недопустимые конструкции')
+      return
+    }
+    if ((title.match(/[A-Za-zА-Яа-яЁё]/g) || []).length < 3 || new Set(title.toLowerCase()).size <= 1) {
+      setCreateError('Заголовок должен быть осмысленным: минимум 3 буквы, а не набор повторяющихся символов')
+      return
+    }
+    if (content.length < 1) {
+      setCreateError('Введите текст публикации')
+      return
+    }
+
+    setCreating(true)
     try {
       await api.post('/community/posts', {
-        title: form.title,
+        title,
         excerpt: form.excerpt || undefined,
-        content: form.content,
+        content,
         image_url: form.image_url || undefined,
         tags: form.tags || undefined,
         status: 'pending',
@@ -501,7 +654,11 @@ export default function CommunityNewsPage() {
       fetchPosts()
       toast.push('Публикация отправлена на модерацию', 'success')
     } catch (err) {
-      setCreateError(err?.response?.data?.detail || 'Не удалось создать публикацию')
+      const detail = err?.response?.data?.detail
+      const message = Array.isArray(detail)
+        ? detail[0]?.msg || 'Проверьте правильность заполнения'
+        : detail || 'Не удалось создать публикацию'
+      setCreateError(message)
     } finally {
       setCreating(false)
     }
@@ -533,6 +690,12 @@ export default function CommunityNewsPage() {
       return
     }
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)))
+  }
+
+  const handlePostDeleted = (postId) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId))
+    setTotal((t) => Math.max(0, t - 1))
+    toast.push('Публикация удалена', 'success')
   }
 
   const isComplaintsTab = activeTab === 'complaints'
@@ -643,7 +806,6 @@ export default function CommunityNewsPage() {
               <div className="text-[15px]">Новая публикация</div>
               <div className="text-[12px] text-[var(--text-secondary)]">Материалы проходят модерацию перед публикацией.</div>
             </div>
-            <div className="text-[11px] text-[var(--text-muted)]">Черновик/на модерации</div>
           </div>
           {createError ? <div className="text-[12px] text-[var(--negative)]">{createError}</div> : null}
           <div className="space-y-2">
@@ -703,7 +865,7 @@ export default function CommunityNewsPage() {
         </form>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_402px]">
+      <div>
         <div className="space-y-5">
           {loading ? (
             <div className="flex items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] py-12">
@@ -741,6 +903,9 @@ export default function CommunityNewsPage() {
                 canModerate={canModerate}
                 onModerate={handleModerate}
                 onUpdate={handlePostUpdate}
+                onDeleted={handlePostDeleted}
+                currentUser={user}
+                canDeleteAny={canModerate}
               />
             ))
           )}
@@ -773,9 +938,6 @@ export default function CommunityNewsPage() {
             </div>
           ) : null}
         </div>
-        <aside className="space-y-4">
-          {/* Guide block removed - duplicate, already in the collapsible section above */}
-        </aside>
       </div>
     </div>
   )

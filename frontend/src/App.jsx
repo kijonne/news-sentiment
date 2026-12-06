@@ -14,6 +14,7 @@ const NewsDetailPage = lazy(() => import('./pages/NewsDetailPage'))
 const AnalyticsPage = lazy(() => import('./components/AnalyticsPage'))
 const Sources = lazy(() => import('./components/Sources'))
 const CommunityNewsPage = lazy(() => import('./pages/CommunityNewsPage'))
+const CommunityPostPage = lazy(() => import('./pages/CommunityPostPage'))
 const Settings = lazy(() => import('./components/Settings'))
 
 function FullScreenLoader() {
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/sources" element={<Sources />} />
         <Route path="/community" element={<CommunityNewsPage />} />
+        <Route path="/community/posts/:id" element={<CommunityPostPage />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/news/:id" element={<NewsDetailPage />} />
       </Route>

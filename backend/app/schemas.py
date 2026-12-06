@@ -1,7 +1,8 @@
 from datetime import datetime, date
 from typing import Optional, Literal
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from app.models import SentimentLabel, UserArticleType, UserArticleStatus, ComplaintStatus
+from app.validation import contains_dangerous, is_meaningless_title, meaningful_letter_count
 
 
 class CommunityPostBase(BaseModel):
@@ -10,6 +11,32 @@ class CommunityPostBase(BaseModel):
     content: str = Field(min_length=1)
     image_url: Optional[str] = Field(default=None, max_length=1000)
     tags: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def _check_title(cls, value: str) -> str:
+        if contains_dangerous(value):
+            raise ValueError("Заголовок содержит недопустимые символы или конструкции")
+        if is_meaningless_title(value):
+            raise ValueError(
+                "Заголовок должен быть осмысленным: минимум 3 буквы, "
+                "а не набор повторяющихся символов"
+            )
+        return value
+
+    @field_validator("content")
+    @classmethod
+    def _check_content(cls, value: str) -> str:
+        if contains_dangerous(value):
+            raise ValueError("Текст публикации содержит недопустимые конструкции")
+        return value
+
+    @field_validator("excerpt", "tags")
+    @classmethod
+    def _check_optional(cls, value: Optional[str]) -> Optional[str]:
+        if value and contains_dangerous(value):
+            raise ValueError("Поле содержит недопустимые конструкции")
+        return value
 
 
 class CommunityPostCreate(CommunityPostBase):
@@ -23,6 +50,27 @@ class CommunityPostUpdate(BaseModel):
     image_url: Optional[str] = Field(default=None, max_length=1000)
     tags: Optional[str] = Field(default=None, max_length=500)
     status: Optional[UserArticleStatus] = None
+
+    @field_validator("title")
+    @classmethod
+    def _check_title(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        if contains_dangerous(value):
+            raise ValueError("Заголовок содержит недопустимые символы или конструкции")
+        if is_meaningless_title(value):
+            raise ValueError(
+                "Заголовок должен быть осмысленным: минимум 3 буквы, "
+                "а не набор повторяющихся символов"
+            )
+        return value
+
+    @field_validator("content")
+    @classmethod
+    def _check_content(cls, value: Optional[str]) -> Optional[str]:
+        if value and contains_dangerous(value):
+            raise ValueError("Текст публикации содержит недопустимые конструкции")
+        return value
 
 
 class CommunityPostModerate(BaseModel):
@@ -516,6 +564,15 @@ class UserArticleListResponse(BaseModel):
 
 class CommentBase(BaseModel):
     content: str = Field(min_length=1)
+
+    @field_validator("content")
+    @classmethod
+    def _check_content(cls, value: str) -> str:
+        if contains_dangerous(value):
+            raise ValueError("Комментарий содержит недопустимые конструкции")
+        if meaningful_letter_count(value) < 2:
+            raise ValueError("Комментарий должен содержать хотя бы 2 буквы")
+        return value
 
 
 class CommentCreate(CommentBase):
