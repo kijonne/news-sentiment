@@ -173,14 +173,21 @@ async def moderate_post(
 
 
 @router.get("/posts/{post_id}", response_model=CommunityPostResponse)
-async def get_post(post_id: int, db: Annotated[AsyncSession, Depends(get_db)]):
+async def get_post(
+    post_id: int,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_user_with_role)],
+):
     result = await db.execute(select(UserArticle).where(UserArticle.id == post_id, UserArticle.deleted_at.is_(None)))
     post = result.scalar_one_or_none()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
     if post.status != UserArticleStatus.APPROVED:
         raise HTTPException(status_code=404, detail="Post not found")
-    return post
+    # Сериализуем тем же способом, что и список, чтобы is_liked/is_bookmarked
+    # и likes_count/comments_count совпадали с лентой.
+    items = await _serialize_posts(db, [post], current_user)
+    return items[0]
 
 
 @router.post("/posts", response_model=CommunityPostResponse, status_code=status.HTTP_201_CREATED)

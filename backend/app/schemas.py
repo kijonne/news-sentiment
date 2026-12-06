@@ -91,7 +91,10 @@ class CommunityPostResponse(BaseModel):
     id: int
     title: str
     slug: Optional[str] = None
-    excerpt: Optional[str] = None
+    # В модели UserArticle поле называется ``summary``; на фронтенде и в
+    # контракте API оно известно как ``excerpt``. Читаем значение из
+    # ``summary`` (from_attributes), а отдаём под именем ``excerpt``.
+    excerpt: Optional[str] = Field(default=None, validation_alias="summary")
     content: str
     image_url: Optional[str] = None
     tags: Optional[str] = None
@@ -108,7 +111,7 @@ class CommunityPostResponse(BaseModel):
     updated_at: datetime
     author: Optional[CommunityPostAuthor] = None
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class CommunityPostListResponse(BaseModel):

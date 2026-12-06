@@ -18,13 +18,11 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
   Sun,
   Trash2,
 } from 'lucide-react'
 
 const BRAND = '#7956FF'
-const BRAND_SOFT = '#B4A0FF'
 
 const TABS = [
   { id: 'profile', label: 'Профиль' },
@@ -221,7 +219,6 @@ export default function Settings() {
   const [publicationLanguage, setPublicationLanguage] = useState(() => readPref('mn.publicationLanguage', 'Только русский'))
   const [startTopic, setStartTopic] = useState(() => readPref('mn.startTopic', 'Все новости'))
   const [preferredSources, setPreferredSources] = useState(() => readPref('mn.preferredSources', []))
-  const [twoFactor, setTwoFactor] = useState(() => readPref('mn.twoFactor', false))
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [exportLoading, setExportLoading] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -301,16 +298,6 @@ export default function Settings() {
     }
     setPreviousTheme(theme)
   }, [theme, previousTheme, toast])
-
-  const handle2FAToggle = async (value) => {
-    setTwoFactor(value)
-    writePref('mn.twoFactor', value)
-    try {
-      await api.post('/profile/2fa/toggle', null, { params: { enabled: value } })
-    } catch (err) {
-      console.error('2FA toggle failed:', err)
-    }
-  }
 
   const handleExportData = async () => {
     setExportLoading(true)
@@ -662,34 +649,6 @@ export default function Settings() {
             </GhostButton>
           </div>
 
-          <div className="mt-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Smartphone aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={2.2} />
-                <div>
-                  <p className="text-[13px] font-medium text-[var(--text-primary)]">Текущий сеанс</p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {typeof navigator !== 'undefined' ? navigator.userAgent?.includes('Firefox') ? 'Firefox' : 'Chrome' : 'Chrome'} - {typeof navigator !== 'undefined' ? navigator.platform || 'macOS' : 'macOS'}
-                  </p>
-                </div>
-              </div>
-              <Badge tone="success">
-                <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
-                Это устройство
-              </Badge>
-            </div>
-            <p className="mt-3 text-xs text-[var(--text-muted)]">
-              {new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} · Москва
-            </p>
-            <button
-              type="button"
-              className="mt-3 text-sm font-medium transition-opacity hover:opacity-80"
-              style={{ color: BRAND_SOFT }}
-            >
-              Завершить другие сеансы →
-            </button>
-          </div>
-
           <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-5">
             <GhostButton
               onClick={logout}
@@ -704,7 +663,7 @@ export default function Settings() {
               className="inline-flex items-center gap-2 text-sm font-medium text-[var(--negative)] transition-opacity hover:opacity-80"
             >
               <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
-              Удалить аккаунт
+              Деактивировать аккаунт
             </button>
           </div>
         </SectionCard>
@@ -827,8 +786,8 @@ function DeleteAccountModal({ onClose, onConfirm }) {
     <Modal
       open
       onClose={onClose}
-      title="Удалить аккаунт"
-      description="Это действие необратимо. Все ваши данные (профиль, статьи, комментарии) будут удалены. Вы будете выведены из системы."
+      title="Деактивировать аккаунт"
+      description="Аккаунт будет деактивирован, и вы будете выведены из системы. Ваши данные (профиль, статьи, комментарии) останутся в системе и не будут удалены."
       footer={
         <>
           <GhostButton onClick={onClose} disabled={loading}>Отмена</GhostButton>
@@ -843,7 +802,7 @@ function DeleteAccountModal({ onClose, onConfirm }) {
             ) : (
               <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
             )}
-            Удалить навсегда
+            Деактивировать
           </button>
         </>
       }

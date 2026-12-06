@@ -692,6 +692,7 @@ export default function CommunityNewsPage() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [form, setForm] = useState({ title: '', excerpt: '', content: '', image_url: '', tags: '' })
   const [creating, setCreating] = useState(false)
+  const [savingDraft, setSavingDraft] = useState(false)
   const [createError, setCreateError] = useState(null)
 
   const visibleTabs = TABS.filter((tab) => tab.roles.includes(role))
@@ -788,6 +789,46 @@ export default function CommunityNewsPage() {
       setCreateError(message)
     } finally {
       setCreating(false)
+    }
+  }
+
+  const handleSaveDraft = async () => {
+    if (!user) return
+    setCreateError(null)
+    const title = form.title.trim()
+    const content = form.content.trim()
+    if (!title) {
+      setCreateError('Введите заголовок черновика')
+      return
+    }
+    if (!content) {
+      setCreateError('Введите текст черновика')
+      return
+    }
+    setSavingDraft(true)
+    try {
+      await api.post('/community/posts', {
+        title,
+        excerpt: form.excerpt || undefined,
+        content,
+        image_url: form.image_url || undefined,
+        tags: form.tags || undefined,
+        status: 'draft',
+      })
+      setForm({ title: '', excerpt: '', content: '', image_url: '', tags: '' })
+      setShowComposer(false)
+      setActiveTab('my')
+      setPage(1)
+      fetchPosts()
+      toast.push('Черновик сохранён', 'success')
+    } catch (err) {
+      const detail = err?.response?.data?.detail
+      const message = Array.isArray(detail)
+        ? detail[0]?.msg || 'Не удалось сохранить черновик'
+        : detail || 'Не удалось сохранить черновик'
+      setCreateError(message)
+    } finally {
+      setSavingDraft(false)
     }
   }
 
@@ -981,7 +1022,7 @@ export default function CommunityNewsPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setShowComposer(false)} className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-[8px] text-[12px]">
+            <button type="button" onClick={handleSaveDraft} disabled={savingDraft} className="rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-4 py-[8px] text-[12px] disabled:opacity-60">
               Сохранить черновик
             </button>
             <button type="submit" disabled={creating} className="inline-flex items-center gap-2 rounded-md bg-[var(--brand)] px-4 py-[8px] text-[12px] disabled:opacity-60">

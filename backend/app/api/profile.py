@@ -2,8 +2,9 @@ import os
 import uuid
 from datetime import datetime
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -63,13 +64,29 @@ async def update_profile(
 ):
     update_data = profile_data.model_dump(exclude_unset=True)
 
+    # Проверяем занятость email до применения изменений, чтобы не получить
+    # необработанную ошибку 500 из-за ограничения уникальности.
+    new_email = update_data.get("email")
+    if new_email is not None:
+        existing = (
+            await db.execute(
+                select(User).where(User.email.ilike(new_email), User.id != current_user.id)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+
     for field, value in update_data.items():
         if field in ("name", "email") and value is not None:
             setattr(current_user, "full_name" if field == "name" else field, value)
 
     current_user.updated_at = datetime.utcnow()
     db.add(current_user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     
     result = await db.execute(
         select(User)
@@ -209,8 +226,9 @@ async def delete_account(
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
+    # Деактивация аккаунта (без физического удаления связанных данных —
+    # статьи, комментарии и жалобы остаются в БД).
     current_user.is_active = False
-    current_user.deleted_at = datetime.utcnow()
     current_user.updated_at = datetime.utcnow()
     db.add(current_user)
     await db.commit()
