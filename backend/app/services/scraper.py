@@ -5,14 +5,14 @@ from typing import Optional
 import feedparser
 from bs4 import BeautifulSoup
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
 from app.models import Article, NewsSource, SentimentLabel, ScrapingLog, SentimentAnalysis
 from app.services.parsers.aggregator import parse_all_sources
-from app.services.sentiment import analyze_article_sentiment, classify_title_rubert
+from app.services.sentiment import analyze_title
 from app.services.classifier import classify
 from app.services.anomaly_detector import check_anomalies
 from app.websocket import manager
@@ -43,17 +43,24 @@ async def _save_sentiment_analysis(
     confidence: float | None,
 ):
     """Сохраняет результат анализа тональности в таблицу sentiment_analysis."""
-    # Mark previous analyses as not current
+    # Mark previous analyses as not current (avoid duplicate "current" rows)
     if article_id:
         await db.execute(
-            select(SentimentAnalysis)
-            .where(SentimentAnalysis.article_id == article_id, SentimentAnalysis.is_current.is_(True))
+            update(SentimentAnalysis)
+            .where(
+                SentimentAnalysis.article_id == article_id,
+                SentimentAnalysis.is_current.is_(True),
+            )
+            .values(is_current=False)
         )
-        # We'll just add new one with is_current=True, old ones stay but we can query by is_current
     elif user_article_id:
         await db.execute(
-            select(SentimentAnalysis)
-            .where(SentimentAnalysis.user_article_id == user_article_id, SentimentAnalysis.is_current.is_(True))
+            update(SentimentAnalysis)
+            .where(
+                SentimentAnalysis.user_article_id == user_article_id,
+                SentimentAnalysis.is_current.is_(True),
+            )
+            .values(is_current=False)
         )
 
     analysis = SentimentAnalysis(
@@ -67,6 +74,9 @@ async def _save_sentiment_analysis(
         is_current=True,
     )
     db.add(analysis)
+    # Flush, чтобы последующий вызов (для этого же объекта) увидел запись
+    # в БД и корректно снял is_current с предыдущей.
+    await db.flush()
 
 
 class ScraperService:
@@ -149,7 +159,7 @@ class ScraperService:
             return []
 
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
                 response = await client.get(source.rss_url)
                 response.raise_for_status()
                 feed = feedparser.parse(response.text)
@@ -174,7 +184,7 @@ class ScraperService:
 
     async def fetch_html(self, source: NewsSource) -> list[dict]:
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
                 response = await client.get(source.url)
                 response.raise_for_status()
                 soup = BeautifulSoup(response.text, "html.parser")
@@ -259,16 +269,19 @@ class ScraperService:
                 if result.scalar_one_or_none():
                     continue
 
-                text = f"{data['title']} {data.get('summary', '')} {data.get('content', '')}"
-                sentiment_score, sentiment_confidence = analyze_article_sentiment(
-                    text, source.language
+                # Единый inference по заголовку (как при обучении Stage 21).
+                # Выполняется в отдельном потоке, чтобы не блокировать event loop.
+                sentiment_score, rubert_label, sentiment_confidence = await asyncio.to_thread(
+                    analyze_title, data["title"], source.language
                 )
-                rubert_label, _ = classify_title_rubert(data["title"])
-                sentiment_label = _resolve_sentiment_label(rubert_label)
+                sentiment_label = (
+                    _resolve_sentiment_label(rubert_label) if rubert_label else None
+                )
 
                 # Skip sentiment fields if model returned None (unsupported language or inference failure)
                 if sentiment_score is None:
                     sentiment_score = None
+                    sentiment_label = None
                 if sentiment_confidence is None:
                     sentiment_confidence = None
 
@@ -360,12 +373,16 @@ class ScraperService:
                 continue
 
             try:
-                text = f"{data.get('title', '')} {data.get('text', '')}"
-                sentiment_score, sentiment_confidence = analyze_article_sentiment(
-                    text, "ru"  # parsers are for Russian sources
+                # Единый inference по заголовку (parsers — русскоязычные источники).
+                sentiment_score, rubert_label, sentiment_confidence = await asyncio.to_thread(
+                    analyze_title, data.get("title", ""), "ru"
                 )
-                rubert_label, _ = classify_title_rubert(data.get("title", ""))
-                sentiment_label = _resolve_sentiment_label(rubert_label)
+                sentiment_label = (
+                    _resolve_sentiment_label(rubert_label) if rubert_label else None
+                )
+                if sentiment_score is None:
+                    sentiment_score = None
+                    sentiment_label = None
 
                 # Resolve source_id from DB by matching source name
                 source_name = data.get("source", "")
@@ -586,7 +603,8 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "rss_url": "https://habr.com/ru/rss/hubs/all/",
             "language": "ru",
             "country": "RU",
-            "is_active": True,
+            # Дублирует Habr IT (тот же фид /ru/rss/articles/) — отключён.
+            "is_active": False,
         },
         {
             "name": "CNews",
@@ -610,7 +628,8 @@ async def seed_initial_sources(db: AsyncSession) -> int:
             "rss_url": "https://trends.rbc.ru/rss",
             "language": "ru",
             "country": "RU",
-            "is_active": True,
+            # RSS-фид отдаёт 404 (RBC удалил ленту) — отключён.
+            "is_active": False,
         },
     ]
 

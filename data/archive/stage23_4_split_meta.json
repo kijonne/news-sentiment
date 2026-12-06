@@ -1,0 +1,25 @@
+{
+  "seed": 42,
+  "val_frac": 0.2,
+  "train_rows": 441,
+  "val_rows": 110,
+  "train_dist": {
+    "neutral": 243,
+    "negative": 148,
+    "positive": 50
+  },
+  "val_dist": {
+    "neutral": 61,
+    "negative": 37,
+    "positive": 12
+  },
+  "train_groups": 440,
+  "val_groups": 110,
+  "effective_groups": 550,
+  "a8d_split": {
+    "2690": "train",
+    "2161": "train",
+    "2732": "train"
+  },
+  "merge_pair_924_958_same_fold": true
+}

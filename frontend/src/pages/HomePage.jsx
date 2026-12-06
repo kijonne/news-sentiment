@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, Loader2, Search } from 'lucide-react'
 import StatsGrid from '../components/StatsGrid'
 import ChartsSection from '../components/ChartsSection'
@@ -32,6 +32,7 @@ const LoadingDisplay = () => (
 
 export default function HomePage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const categoryId = searchParams.get('category') || ''
   const query = searchParams.get('q') || ''
 
@@ -43,6 +44,12 @@ export default function HomePage() {
 
   const isSearching = query.trim().length > 0
   const searchCount = Array.isArray(feed.searchResults) ? feed.searchResults.length : 0
+
+  const openAllSources = useMemo(() => () => navigate('/sources'), [navigate])
+  const handleKeywordClick = useMemo(
+    () => (word) => navigate(`/?q=${encodeURIComponent(word)}`),
+    [navigate],
+  )
 
   const monitoringLabel = useMemo(() => {
     if (!categoryId) return ''
@@ -82,7 +89,13 @@ export default function HomePage() {
               <NewsFeed articles={feed.searchResults} />
             </div>
             <aside className="col-span-12 space-y-6 xl:col-span-3" aria-label="Дополнительная аналитика">
-              <RightSidebar words={feed.words} sources={feed.topSources} />
+              <RightSidebar
+                words={feed.words}
+                sources={feed.topSources}
+                loading={feed.loading}
+                onKeywordClick={handleKeywordClick}
+                onAllSources={openAllSources}
+              />
             </aside>
           </div>
         )}
@@ -154,7 +167,13 @@ export default function HomePage() {
           />
         </div>
         <aside className="col-span-12 space-y-6 xl:col-span-3" aria-label="Дополнительная аналитика">
-          <RightSidebar words={feed.words} sources={feed.topSources} />
+          <RightSidebar
+            words={feed.words}
+            sources={feed.topSources}
+            loading={feed.loading}
+            onKeywordClick={handleKeywordClick}
+            onAllSources={openAllSources}
+          />
         </aside>
       </div>
     </>

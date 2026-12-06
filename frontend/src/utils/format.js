@@ -42,13 +42,16 @@ export const getSentiment = (score) => {
   return 'neutral'
 }
 
-// Тональность карточки берём из готовой метки статьи (sentiment_label),
-// а не пересчитываем из балла — иначе positive-статья с баллом 0.0
-// ошибочно показывалась бы как «Нейтральный».
+// Тональность карточки: 0.00 — всегда нейтраль (балл 0 не может быть
+// позитивным/негативным, даже если легаси-метка этому противоречит).
+// Для ненулевого балла берём готовую метку статьи (sentiment_label).
 export const getArticleSentiment = (article) => {
+  const rawScore = article?.sentiment_score ?? article?.sentimentScore
+  const numeric = Number(rawScore)
+  if (Number.isFinite(numeric) && numeric === 0) return 'neutral'
   const label = article?.sentiment_label || article?.sentimentLabel
   if (label === 'positive' || label === 'negative' || label === 'neutral') return label
-  return getSentiment(article?.sentiment_score ?? article?.sentimentScore)
+  return getSentiment(rawScore)
 }
 
 export const getSentimentLabel = (sentiment) => {

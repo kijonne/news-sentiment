@@ -1,0 +1,62 @@
+{
+  "n_test": 45,
+  "accuracy": 0.5111111111111111,
+  "macro_f1": 0.4584046444511561,
+  "per_class": {
+    "negative": {
+      "precision": 0.4,
+      "recall": 0.6153846153846154,
+      "f1": 0.48484848484848486,
+      "support": 13
+    },
+    "neutral": {
+      "precision": 0.5909090909090909,
+      "recall": 0.6190476190476191,
+      "f1": 0.6046511627906976,
+      "support": 21
+    },
+    "positive": {
+      "precision": 0.6666666666666666,
+      "recall": 0.18181818181818182,
+      "f1": 0.2857142857142857,
+      "support": 11
+    }
+  },
+  "confusion_matrix": [
+    [
+      8,
+      5,
+      0
+    ],
+    [
+      7,
+      13,
+      1
+    ],
+    [
+      5,
+      4,
+      2
+    ]
+  ],
+  "confusion_matrix_labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "prediction_distribution": {
+    "negative": 20,
+    "neutral": 22,
+    "positive": 3
+  },
+  "true_distribution": {
+    "negative": 13,
+    "neutral": 21,
+    "positive": 11
+  },
+  "predicted_classes": [
+    "negative",
+    "neutral",
+    "positive"
+  ]
+}

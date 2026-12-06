@@ -213,7 +213,7 @@ export default function NewsFeed({
   const [searchParams] = useSearchParams()
   const items = Array.isArray(articles) ? articles : []
 
-  const hasActiveFilters = Boolean(filters?.sentiment || filters?.sourceId)
+  const hasActiveFilters = Boolean(filters?.sentiment || filters?.sourceId || filters?.categoryId)
 
   const handleClearFilters = useCallback(() => {
     onFiltersChange({ ...(filters || {}), sentiment: '', sourceId: '', categoryId: '' })

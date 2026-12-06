@@ -1,0 +1,91 @@
+article_id,title,true_label,pred_label,correct,confidence,source,topic,text_source,has_context,category,v4_assessment,note
+1030,"Соглашение по Гренландии позволяет США строить там базы, заявил Рубио",neutral,neutral,true,0.7624,RIA Novosti,международные отношения,title_only,no,,,
+1036,Очевидцы рассказали подробности пожара в ТЦ в Стерлитамаке,neutral,negative,false,0.8016,RIA Novosti,экология,title_only,no,model_over_negative,neutral_v4_correct,"Пожар в ТЦ — упоминание ЧС, но событие neutral; модель пере-негатив"
+1054,"США и Дания будут вместе проверять инвесторов в Гренландию, заявил Рубио",neutral,neutral,true,0.8116,RIA Novosti,экономика,title_only,no,,,
+1099,Индекс Мосбиржи вновь превысил 2300 пунктов,neutral,neutral,true,0.6637,RBC News,прочее/общее,full_text,yes,,,
+1186,Число пострадавших при пожаре в Стерлитамаке выросло до 11,negative,negative,true,0.8192,RBC News,происшествия,full_text,yes,,,
+1189,"Трамп заявил, что Куба «падет»",negative,neutral,false,0.6392,RBC News,международные отношения,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Заявление Трампа — намерение; v4=neutral, метка теста neg (до-v4)"
+1200,The Telegraph узнал о потере спонсора «Тоттенхэмом» из-за провала в АПЛ,negative,negative,true,0.6059,RBC News,спорт,title_only,no,,,
+1258,62-летнего Брэда Питта сравнили со школьником из-за наряда на новых фото,neutral,positive,false,0.4331,Lenta.ru Main,прочее/общее,title_only,no,model_over_positive,neutral_v4_correct,Флофф о наряде Брэда Питта — модель пере-позитив
+1292,Продюсер раскрыл пользу от спекулянтов в театре,neutral,neutral,true,0.6118,Lenta.ru Main,культура,title_only,no,,,
+1302,Азербайджан запретил иранским авиакомпаниям полеты в республику,negative,neutral,false,0.6967,RIA Novosti,экономика,title_only,no,tone_vs_event,neutral_or_negative_debatable,Запрет полётов — негативный тон; v4 на грани neutral/neg
+1361,"Трамп заявил, что работает над урегулированием украинского конфликта",neutral,neutral,true,0.6655,RIA Novosti,международные отношения,title_only,no,,,
+14,США призвали Киев отступить для завершения конфликта,negative,neutral,false,0.4936,Lenta.ru Main,международные отношения,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Призыв США — заявление; v4=neutral, метка теста neg"
+1409,"Трамп заявил, что обсудит с Зеленским вопрос поставок ракет Patriot",neutral,neutral,true,0.7801,RBC News,наука и технологии,full_text,yes,,,
+143,Россиянин описал Афины словами «мужчина помочился на достопримечательность»,negative,neutral,false,0.5736,Lenta.ru Main,международные отношения,title_only,no,tone_vs_event,neutral_v4_correct,"Негативный анекдот — тон публикации, событие neutral"
+1438,Стало известно о частых визитах медведей к домам под Москвой,neutral,neutral,true,0.5495,Lenta.ru Main,прочее/общее,title_only,no,,,
+1464,Джиган опроверг информацию о стрельбе по сотрудникам в своем доме,neutral,negative,false,0.5937,RBC News,происшествия,title_only,no,model_over_negative,neutral_v4_correct,Отрицание стрельбы — упоминание 'стрельба' вызвало neg
+1481,"Товстик заявил, что предлагал бывшей жене мировое соглашение",negative,neutral,false,0.7766,RIA Novosti,международные отношения,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,Заявление о мировом соглашении — v4=neutral
+1518,В СК назвали возможную причину пожара в доме в Дагестане,neutral,negative,false,0.7967,RIA Novosti,экология,title_only,no,model_over_negative,neutral_v4_correct,Причина пожара — модель пере-негатив
+1580,Врач рассказал об опасности быстрых перекусов,neutral,negative,false,0.6849,Lenta.ru Main,здравоохранение,title_only,no,model_over_negative,neutral_v4_correct,"Предупреждение врача — informational, v4=neutral"
+16,На Украине испугались последствий резкого шага России,neutral,negative,false,0.7318,Lenta.ru Main,экология,title_only,no,model_over_negative,neutral_v4_correct,"'Испугались' — эмоция публикации, событие neutral"
+1627,Рейс из Тель-Авива прибыл в Москву после незапланированной посадки в Перми,neutral,neutral,true,0.5093,RIA Novosti,спорт,title_only,no,,,
+1643,Премьер-министр Молдавии призвал сограждан молиться после введения ЧП,neutral,neutral,true,0.6888,Lenta.ru Main,культура,title_only,no,,,
+1662,Минфин создал законодательную базу для использования цифрового рубля,neutral,neutral,true,0.7787,RIA Novosti,экономика,title_only,no,,,
+167,На Западе заявили об отчаянном положении ВСУ,negative,negative,true,0.6768,Lenta.ru Main,прочее/общее,title_only,no,,,
+1682,"Лавров спросил у журналистов, почему они были такими тихими",neutral,neutral,true,0.7167,RIA Novosti,прочее/общее,title_only,no,,,
+1689,Россияне охладели к бургерам,positive,negative,false,0.4608,Lenta.ru Main,международные отношения,title_only,no,ambiguous_mixed,neutral_debatable,Охлаждение к бургерам — смешанный/неоднозначный сигнал
+1725,"""Это будет катастрофа"". В Норвегии сделали предупреждение о России",neutral,negative,false,0.749,RIA Novosti,происшествия,title_only,no,model_over_negative,neutral_v4_correct,Предупреждение о 'катастрофе' — модель пере-негатив
+1738,В Госдуме назвали обновленные критерии FIS большим шагом вперед,neutral,neutral,true,0.8355,Lenta.ru Main,политика,title_only,no,,,
+1855,WSJ назвала «секретное оружие» Ирана в войне с США,positive,neutral,false,0.5198,RBC News,международные отношения,full_text,yes,ambiguous_context,neutral_v4_correct,"WSJ об 'оружии' Ирана — геополитика, v4=neutral"
+189,Трамп создаст ИИ-силы с царем,neutral,neutral,true,0.6732,RBC News,наука и технологии,full_text,yes,,,
+1897,Постпред Ульянов оценил риски для миссии МАГАТЭ в Иране,neutral,neutral,true,0.5979,RBC News,экономика,full_text,yes,,,
+1902,В Москве эвакуировали несколько вузов,neutral,neutral,true,0.4679,RBC News,прочее/общее,full_text,yes,,,
+1997,"Командующий ""Севера"" рассказал об успехах группировки под Сумами",positive,neutral,false,0.5392,RIA Novosti,прочее/общее,title_only,no,ambiguous_context,neutral_or_positive_debatable,"Успехи группировки — военный контекст, неоднозначно"
+2011,"Искусственный интеллект видоизменит туризм, считает Решетников",neutral,neutral,true,0.6949,RIA Novosti,наука и технологии,title_only,no,,,
+2086,Как подготовить наследника к управлению капиталом через личный фонд,neutral,neutral,true,0.6684,RBC News,экология,full_text,yes,,,
+2092,В Кремле прокомментировали предложение РСПП по иностранным компаниям,neutral,neutral,true,0.7934,RIA Novosti,экономика,title_only,no,,,
+2094,"Берлин забыл о возмущениях по поводу теракта на ""Севпотоках"", заявил Нечаев",negative,negative,true,0.6869,RIA Novosti,происшествия,title_only,no,,,
+2110,БПЛА «Иноходец»: характеристики и вооружение беспилотника,neutral,neutral,true,0.5564,RBC News,культура,title_only,no,,,
+2120,Врач предупредил об опасности покупки икры на сомнительных сайтах,neutral,negative,false,0.6304,RIA Novosti,здравоохранение,title_only,no,model_over_negative,neutral_v4_correct,"Предупреждение об икре — informational, v4=neutral"
+2199,"Хребет украинского режима сломлен, заявил Киселев",negative,negative,true,0.5376,RIA Novosti,международные отношения,title_only,no,,,
+22,Британский политик сделал неожиданное признание после визита в Москву,neutral,neutral,true,0.742,Lenta.ru Main,политика,title_only,no,,,
+2272,"Кремль раскрыл, когда запланирована «Прямая линия» с Путиным",neutral,neutral,true,0.7702,RBC News,спорт,full_text,yes,,,
+2274,КСИР заявил о подрыве еще одного танкера в Ормузском проливе,negative,negative,true,0.7087,RBC News,прочее/общее,full_text,yes,,,
+2297,«Это русские?» Макрон обратился к нации из-за массовых протестов во Франции и получил издевательский ответ,neutral,neutral,true,0.6145,Lenta.ru Main,международные отношения,title_only,no,,,
+23,В Одессу прилетели «Бандероли»,negative,negative,true,0.4599,Lenta.ru Main,прочее/общее,title_only,no,,,
+2333,В Белгородской области за сутки от атак ВСУ пострадали девять человек,negative,negative,true,0.7649,RIA Novosti,происшествия,title_only,no,,,
+2353,В Киеве заподозрили США в умышленной задержке поставок ракет для Patriot,negative,negative,true,0.5776,Lenta.ru Main,наука и технологии,title_only,no,,,
+2360,Дженнифер Лопес примерила наряд в русском стиле,neutral,neutral,true,0.6317,Lenta.ru Main,прочее/общее,title_only,no,,,
+2458,Швейцарская фармкомпания Roche приостановила инвестиции в Германию,negative,neutral,false,0.4748,RIA Novosti,экономика,title_only,no,tone_vs_event,negative_or_neutral_debatable,Roche приостановила инвестиции — негативный тон
+2482,Россиян предупредили об опасности удлинителей,neutral,negative,false,0.6954,Lenta.ru Main,международные отношения,title_only,no,model_over_negative,neutral_v4_correct,Предупреждение об удлинителях — v4=neutral
+2492,"В Киеве задержали мужчину, устроившего стрельбу военкомате",positive,negative,false,0.6894,RIA Novosti,происшествия,title_only,no,positive_context_missed,positive_v4_correct,"Задержан стрелок — успех правоохранителей, v4=positive"
+2533,В Раде начали готовиться к прекращению помощи от второго донора ЕС,neutral,neutral,true,0.5998,Lenta.ru Main,прочее/общее,title_only,no,,,
+2627,Рубио: США пытаются добиться урегулирования на Украине путем переговоров,neutral,neutral,true,0.7024,RIA Novosti,международные отношения,title_only,no,,,
+2708,Зеленский во время интервью перешел на русский,neutral,neutral,true,0.7284,Lenta.ru Main,международные отношения,title_only,no,,,
+2716,В Абхазии за мусоркой нашли тело новорожденного,negative,negative,true,0.4653,Lenta.ru Main,экология,title_only,no,,,
+2729,Даниил Медведев вышел в финал турнира в Алма-Ате после отказа Бублика,positive,positive,true,0.584,RBC News,спорт,title_only,no,,positive_v4_correct,Спорт-успех (Медведев в финале) — модель верно pos
+2740,В Британии призвали превратить резиденцию премьера в музей,neutral,neutral,true,0.6814,RBC News,культура,title_only,no,,,
+2752,"В Италии задержали предполагаемого организатора ""Движения 17 октября""",positive,negative,false,0.6109,RIA Novosti,прочее/общее,title_only,no,positive_context_missed,positive_v4_correct,"Задержан организатор — успех, v4=positive"
+2753,В Париже перед масштабной манифестацией забаррикадировали витрины магазинов,neutral,neutral,true,0.5281,RIA Novosti,экономика,title_only,no,,,
+2760,"В Роспотребнадзоре рассказали, как подготовиться к прививке от гриппа",positive,neutral,false,0.6948,RIA Novosti,здравоохранение,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Как подготовиться к прививке — info, v4=neutral"
+2764,Мерц раскритиковал СДПГ за готовность к коалиции с Левой партией,neutral,neutral,true,0.7764,RIA Novosti,политика,title_only,no,,,
+2765,СМИ: в Брюсселе при разгоне акции полиция применила слезоточивый газ,negative,neutral,false,0.4953,RIA Novosti,происшествия,title_only,no,tone_vs_event,negative_or_neutral_debatable,Слезоточивый газ при разгоне — негативное событие
+2771,"Клычков опубликовал снимки обломков ракет НАТО, использованных ВСУ",neutral,negative,false,0.4999,RIA Novosti,наука и технологии,title_only,no,model_over_negative,neutral_v4_correct,"Обломки ракет НАТО — военный контекст, v4=neutral"
+32,США определили свою задачу по Украине,neutral,neutral,true,0.6777,Lenta.ru Main,происшествия,title_only,no,,,
+340,Рэпер Madk1d «по независящим от него причинам» отменил концерт в Москве,negative,neutral,false,0.512,RBC News,культура,full_text,yes,label_mismatch_pre_v4,neutral_or_negative_debatable,Отмена концерта — негативно для артиста
+346,На Украине заявили о потере ключевой отрасли экономики,negative,negative,true,0.6496,Lenta.ru Main,экономика,title_only,no,,,
+357,Reuters сообщил о новом испытании для Мерца на выборах в Германии,neutral,neutral,true,0.8174,RBC News,международные отношения,full_text,yes,,,
+382,В Финляндии более 400 человек проголосовали на выборах в Госдуму,neutral,neutral,true,0.8315,RIA Novosti,спорт,title_only,no,,,
+425,Россиянин угрожал поджечь приставов из-за ареста банковской карты,negative,negative,true,0.7415,Lenta.ru Main,происшествия,title_only,no,,,
+466,"В Амурской области, Якутии и Забайкалье закрылись участки на выборах в ГД",negative,neutral,false,0.8196,RIA Novosti,политика,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Закрылись участки — рутинное событие, v4=neutral"
+470,Военный оценил последствия массированного удара России по Украине для ВСУ,neutral,negative,false,0.6164,Lenta.ru Main,экология,title_only,no,model_over_negative,neutral_v4_correct,"Оценка последствий удара — военный контекст, v4=neutral"
+506,Российские велогонщики пропустят старт ЧМ в Канаде из-за переноса рейса,negative,positive,false,0.3657,RBC News,прочее/общее,full_text,yes,model_over_positive,negative_v4_correct,"Пропуск старта из-за рейса — негатив, модель пере-позитив"
+507,"Украина пытается помешать проведению выборов в России, заявил Якушев",neutral,neutral,true,0.7992,RIA Novosti,международные отношения,title_only,no,,,
+52,Путин поприветствовал участников Международного фестиваля молодежи в Екатеринбурге,neutral,neutral,true,0.725,Lenta.ru Main,культура,title_only,no,,,
+527,Более двух тысяч россиян проголосовали на выборах в Госдуму в Сербии,positive,neutral,false,0.8379,RIA Novosti,спорт,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Явка на выборах — v4=neutral, метка теста pos (до-v4)"
+644,Генпрокуратура в 2026 году признала нежелательной больше сотни организаций,neutral,neutral,true,0.7249,RIA Novosti,происшествия,title_only,no,,,
+673,В Лондоне около тысячи россиян проголосовали на выборах в Госдуму,positive,neutral,false,0.842,RIA Novosti,спорт,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Явка на выборах — v4=neutral, метка теста pos (до-v4)"
+7,Соратник Мерца высказался о его отставке,neutral,neutral,true,0.6856,Lenta.ru Main,экономика,title_only,no,,,
+758,"Шуваев лидирует на выборах главы Белгородской области с 67,31 процентов",neutral,neutral,true,0.8321,RIA Novosti,экономика,title_only,no,,,
+759,"Активность москвичей на выборах была выше, чем в 2021 году, заявили в МГИК",positive,neutral,false,0.8426,RIA Novosti,политика,title_only,no,label_mismatch_pre_v4,neutral_v4_correct,"Активность на выборах — v4=neutral, метка теста pos"
+795,КПРФ предварительно занимает второе место на выборах,neutral,neutral,true,0.8277,RIA Novosti,политика,title_only,no,,,
+8,ЦСКА в меньшинстве сыграл вничью с «Рубином» в матче РПЛ,negative,positive,false,0.6766,Lenta.ru Main,спорт,title_only,no,tone_vs_event,neutral_v4_correct,"Ничья ЦСКА — не негатив; v4=neutral, модель pos"
+809,Exit poll: ВЦИОМ показал сколько процентов голосов получили партии,neutral,neutral,true,0.8321,RIA Novosti,спорт,title_only,no,,,
+812,Медведев поблагодарил россиян за участие в выборах в Госдуму,neutral,neutral,true,0.85,RIA Novosti,международные отношения,title_only,no,,,
+864,Миронов назвал выборы в Госдуму в 2026 году легитимными,neutral,neutral,true,0.8505,RIA Novosti,политика,title_only,no,,,
+92,Собянин наградил московских врачей за работу в новых регионах,positive,neutral,false,0.7546,Lenta.ru Main,здравоохранение,title_only,no,positive_context_missed,positive_v4_correct,"Награждение врачей — позитив, модель neutral"
+941,В Дубае приостановили шоу фонтанов у Бурдж-Халифы,negative,negative,true,0.4009,RBC News,прочее/общее,full_text,yes,,,
+948,Всех отравившихся в казанском кафе выписали из больницы,positive,negative,false,0.642,RIA Novosti,здравоохранение,title_only,no,positive_context_missed,positive_v4_correct,"Выписали отравившихся — благополучный исход, v4=positive"
+960,В Запорожской области при атаке ВСУ погиб водитель скорой помощи,negative,negative,true,0.8047,RIA Novosti,происшествия,title_only,no,,,
+973,Двое туристов перестали выходить на связь в горах Кабардино-Балкарии,negative,neutral,false,0.553,Lenta.ru Main,наука и технологии,title_only,no,tone_vs_event,negative_or_neutral_debatable,Туристы пропали — негативное событие

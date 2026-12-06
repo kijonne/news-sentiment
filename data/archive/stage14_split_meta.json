@@ -1,0 +1,32 @@
+{
+  "seed": 42,
+  "source": "data/processed/stage12_manual_labeling.csv",
+  "input_field": "title",
+  "label_field": "manual_label",
+  "n_total": 300,
+  "n_train": 210,
+  "n_val": 45,
+  "n_test": 45,
+  "dist_total": {
+    "positive": 77,
+    "negative": 84,
+    "neutral": 139
+  },
+  "dist_train": {
+    "positive": 54,
+    "negative": 59,
+    "neutral": 97
+  },
+  "dist_val": {
+    "negative": 12,
+    "neutral": 21,
+    "positive": 12
+  },
+  "dist_test": {
+    "neutral": 21,
+    "positive": 11,
+    "negative": 13
+  },
+  "title_leakage": 0,
+  "multi_title_groups": 0
+}

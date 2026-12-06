@@ -264,6 +264,14 @@ async def get_articles(
     if sentiment_label:
         base_query = base_query.where(Article.sentiment_label == sentiment_label)
         count_query = count_query.where(Article.sentiment_label == sentiment_label)
+        # 0.00 — это нейтраль: не пускаем легаси-строки с меткой positive/negative
+        # и нулевым баллом в соответствующие фильтры (как это делает сортировка).
+        if sentiment_label == SentimentLabel.POSITIVE:
+            base_query = base_query.where(Article.sentiment_score > 0)
+            count_query = count_query.where(Article.sentiment_score > 0)
+        elif sentiment_label == SentimentLabel.NEGATIVE:
+            base_query = base_query.where(Article.sentiment_score < 0)
+            count_query = count_query.where(Article.sentiment_score < 0)
 
     if search:
         search_term = f"%{search}%"
@@ -372,7 +380,7 @@ async def get_keywords(
         words = [w.strip(".,!?;:\"'()[]{}") for w in text.split()]
         words = [
             w for w in words
-            if len(w) >= 3 and w.isalpha() and w not in STOP_WORDS
+            if len(w) >= 3 and w.isalpha() and w not in STOP_WORDS and w not in STOP_WORDS_RU
         ]
         counter.update(words)
 
@@ -389,6 +397,14 @@ STOP_WORDS_RU = {
     "ни", "если", "то", "несколько", "очень", "просто", "такой", "даже", "эти",
     "свой", "нужно", "каждый", "весь", "другой", "большой", "маленький",
     "тут", "тогда", "потому", "значит", "даже", "никогда", "сейчас",
+    # Дополнительный шум, часто попадающий в топ по частоте:
+    "после", "перед", "через", "между", "около", "время", "год", "года", "лет",
+    "день", "дня", "новый", "новых", "Первый", "свои", "своих", "быть", "было",
+    "была", "были", "есть", "или", "же", "ли", "бы", "вот", "ещё", "может",
+    "будет", "будут", "надо", "можно", "своём", "своей", "под", "над", "за",
+    "под", "без", "для", "из-за", "по-", "россии", "россия", "российский",
+    "российских", "сша", "сми", "заявил", "заявила", "всу", "бпла", "над",
+    "украины", "украина", "украинский", "путин", "байден", "трамп",
 }
 
 

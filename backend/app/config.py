@@ -29,8 +29,8 @@ class Settings(BaseSettings):
 
     SCRAPER_INTERVAL_MINUTES: int = 30
     SENTIMENT_BATCH_SIZE: int = 50
-    SENTIMENT_CLASSIFIER: str = Field(default="existing", description="existing or finetuned")
-    SENTIMENT_MODEL_DIR: str = Field(default="models/rubert-news-sentiment", description="local model dir")
+    SENTIMENT_CLASSIFIER: str = Field(default="finetuned", description="existing or finetuned")
+    SENTIMENT_MODEL_DIR: str = Field(default="models/rubert-news-sentiment-stage21", description="local model dir")
     SENTIMENT_DEVICE: str = Field(default="auto", description="auto/cpu/cuda")
     SENTIMENT_MAX_LENGTH: int = Field(default=256, description="max tokens")
 

@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AnalyticsHeader from './AnalyticsHeader'
-import AnalyticsFilters from './AnalyticsFilters'
 import AnalyticsStatCards from './AnalyticsStatCards'
 import MoodHeatmapCard from './MoodHeatmapCard'
 import PeriodSelector from './PeriodSelector'
@@ -21,7 +20,6 @@ import {
   useSentimentStats,
   useSentimentTrend,
   useSourceSummary,
-  useSources,
 } from '../hooks/useAnalytics'
 import { formatNumber } from '../utils/format'
 
@@ -96,8 +94,9 @@ export default function AnalyticsPage() {
   const navigate = useNavigate()
   const [period, setPeriod] = useState('7d')
   const [customRange, setCustomRange] = useState({ from: '', to: '' })
-  const [sourceFilter, setSourceFilter] = useState('')
-  const [topicFilter, setTopicFilter] = useState('')
+  // Выбор источника/темы для графиков убран — аналитика строится по всем данным.
+  const sourceFilter = ''
+  const topicFilter = ''
   const [exporting, setExporting] = useState(false)
 
   const days = getDaysFromPeriod(period, customRange)
@@ -109,7 +108,6 @@ export default function AnalyticsPage() {
   const topics = useAnalyticsTopics(period, customRange)
   const bySource = useSentimentBySource(days, 5)
   const keywords = useAnalyticsWordCloud(period, customRange)
-  const sources = useSources(true)
   const summary = useSourceSummary()
   const articles = useAnalyticsArticles(days, 200, {
     sourceId,
@@ -285,16 +283,11 @@ export default function AnalyticsPage() {
           onCustomRangeChange={setCustomRange}
         />
 
-        <AnalyticsFilters
-          sources={Array.isArray(sources.data) ? sources.data : []}
-          topics={Array.isArray(topics.data) ? topics.data : []}
-          sourceFilter={sourceFilter}
-          topicFilter={topicFilter}
-          onSourceFilterChange={setSourceFilter}
-          onTopicFilterChange={setTopicFilter}
-          totalArticles={currentStats?.total_articles ?? 0}
-          loading={stats.loading}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs font-medium text-[var(--text-muted)]">
+            {stats.loading && !currentStats ? '…' : `${formatNumber(currentStats?.total_articles ?? 0)} публикаций`}
+          </span>
+        </div>
       </div>
 
       <AnalyticsStatCards

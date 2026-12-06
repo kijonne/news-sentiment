@@ -1,12 +1,5 @@
-import { useState } from 'react'
 import MarketIndicatorsCard from './MarketIndicatorsCard'
 import { useMarketOverview } from '../hooks/useAnalytics'
-
-const PERIODS = [
-  { value: '7d', label: '7 дней' },
-  { value: '30d', label: '30 дней' },
-  { value: '90d', label: '90 дней' },
-]
 
 const CATEGORIES = [
   { key: 'currency', title: 'Валюты' },
@@ -15,36 +8,19 @@ const CATEGORIES = [
 ]
 
 export default function MarketIndicatorsSection() {
-  const [period, setPeriod] = useState('30d')
+  // Период фиксирован (30 дней): выбор периода у валют/индикаторов убран.
+  const period = '30d'
   const { data, loading, error, refetch } = useMarketOverview(period)
 
   const items = Array.isArray(data?.items) ? data.items : []
 
   return (
     <section className="mt-8 space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">Рыночные индикаторы</h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Официальные и рыночные показатели. Обращаем внимание: дневные курсы ЦБ РФ — справочные, не биржевые котировки в реальном времени.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-1">
-          {PERIODS.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              onClick={() => setPeriod(p.value)}
-              className={`rounded-lg px-3 py-1.5 text-sm transition ${
-                period === p.value
-                  ? 'bg-[var(--brand)] text-white'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-card-hover)]'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+      <div>
+        <h2 className="text-xl font-bold text-[var(--text-primary)]">Рыночные индикаторы</h2>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Официальные и рыночные показатели. Обращаем внимание: дневные курсы ЦБ РФ — справочные, не биржевые котировки в реальном времени.
+        </p>
       </div>
 
       {error && (
