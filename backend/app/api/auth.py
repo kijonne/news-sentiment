@@ -12,6 +12,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.models import User, ConsentLog, Role
 from app.schemas import Token, TokenData, UserCreate, UserResponse, UserUpdate, PasswordChange
+from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -74,7 +75,7 @@ async def get_current_active_user(
     return current_user
 
 
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("register", 5, 300))])
 async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(get_db)]):
     try:
         email_lower = user_data.email.strip().lower()
@@ -156,10 +157,10 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
         raise
     except Exception as e:
         logger.error(f"КРИТИЧЕСКАЯ ОШИБКА РЕГИСТРАЦИИ: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=400, detail=f"Ошибка в коде Python: {str(e)}")
+        raise HTTPException(status_code=400, detail="Не удалось завершить регистрацию. Попробуйте позже.")
 
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=Token, dependencies=[Depends(rate_limit("login", 10, 60))])
 async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -194,7 +195,7 @@ async def login(
         raise
     except Exception as e:
         logger.error(f"КРИТИЧЕСКАЯ ОШИБКА АВТОРИЗАЦИИ: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=400, detail=f"Ошибка авторизации: {str(e)}")
+        raise HTTPException(status_code=400, detail="Не удалось выполнить вход. Попробуйте позже.")
 
 
 @router.get("/me", response_model=UserResponse)
@@ -209,8 +210,12 @@ async def update_user_me(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     update_data = user_update.model_dump(exclude_unset=True)
+    # Разрешаем менять только безопасные поля; защищённые (is_active, role_id и т.п.)
+    # не должны изменяться через пользовательский PATCH /auth/me.
+    allowed_fields = {"full_name"}
     for field, value in update_data.items():
-        setattr(current_user, field, value)
+        if field in allowed_fields and value is not None:
+            setattr(current_user, field, value)
     await db.commit()
     await db.refresh(current_user)
     return current_user

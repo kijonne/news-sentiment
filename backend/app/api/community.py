@@ -15,6 +15,7 @@ from app.schemas import (
 )
 from app.api.auth import get_current_active_user
 from app.api.deps import require_contributor, require_roles, require_moderator, get_user_with_role
+from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/community", tags=["Community"])
 
@@ -190,7 +191,7 @@ async def get_post(
     return items[0]
 
 
-@router.post("/posts", response_model=CommunityPostResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/posts", response_model=CommunityPostResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("post-create", 10, 300))])
 async def create_post(
     post_data: CommunityPostCreate,
     db: Annotated[AsyncSession, Depends(get_db)],

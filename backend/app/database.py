@@ -4,12 +4,14 @@ from app.config import get_settings
 
 settings = get_settings()
 
+# SQL echo включается только при DEBUG (в production DEBUG=false → echo выключен).
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,
     pool_pre_ping=True,
     pool_size=10,
     max_overflow=20,
+    pool_recycle=1800,
 )
 
 AsyncSessionLocal = async_sessionmaker(

@@ -16,6 +16,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useToast } from './ToastProvider'
 import Modal from './Modal'
 import { formatNumber } from '../utils/format'
+import { safeHref } from '../utils/url'
 
 const FILTERS = [
   { value: 'all', label: 'Все' },
@@ -553,9 +554,9 @@ const Sources = () => {
                       <p className="max-w-[200px] truncate text-[14px] leading-[16px] text-[var(--text-secondary)]">
                         {source.url}
                       </p>
-                      {source.rss_url && (
+                      {safeHref(source.rss_url) ? (
                         <a
-                          href={source.rss_url}
+                          href={safeHref(source.rss_url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="mt-1 inline-flex items-center gap-1 text-[13px] text-[#7956FF] hover:underline"
@@ -563,7 +564,7 @@ const Sources = () => {
                           <ExternalLink aria-hidden="true" className="h-3 w-3" strokeWidth={1.5} />
                           RSS
                         </a>
-                      )}
+                      ) : null}
                     </td>
                     <td className="h-[61px] px-2">
                       <StatusBadge active={source.is_active} />

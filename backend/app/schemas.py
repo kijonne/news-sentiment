@@ -2,7 +2,7 @@ from datetime import datetime, date
 from typing import Optional, Literal
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from app.models import SentimentLabel, UserArticleType, UserArticleStatus, ComplaintStatus
-from app.validation import contains_dangerous, is_meaningless_title, meaningful_letter_count
+from app.validation import contains_dangerous, is_meaningless_title, meaningful_letter_count, is_valid_http_url
 
 
 class CommunityPostBase(BaseModel):
@@ -150,7 +150,6 @@ class UserCreate(UserBase):
 
 class UserUpdate(BaseModel):
     full_name: Optional[str] = None
-    is_active: Optional[bool] = None
 
 
 class PasswordChange(BaseModel):
@@ -315,6 +314,20 @@ class NewsSourceBase(BaseModel):
     country: Optional[str] = Field(default=None, max_length=100)
     is_active: bool = True
 
+    @field_validator("url")
+    @classmethod
+    def _check_url(cls, value: str) -> str:
+        if not is_valid_http_url(value):
+            raise ValueError("URL должен быть абсолютной http(s)-ссылкой")
+        return value
+
+    @field_validator("rss_url")
+    @classmethod
+    def _check_rss_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not is_valid_http_url(value):
+            raise ValueError("RSS URL должен быть абсолютной http(s)-ссылкой")
+        return value
+
 
 class NewsSourceCreate(NewsSourceBase):
     pass
@@ -327,6 +340,20 @@ class NewsSourceUpdate(BaseModel):
     language: Optional[str] = Field(default=None, max_length=10)
     country: Optional[str] = Field(default=None, max_length=100)
     is_active: Optional[bool] = None
+
+    @field_validator("url")
+    @classmethod
+    def _check_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not is_valid_http_url(value):
+            raise ValueError("URL должен быть абсолютной http(s)-ссылкой")
+        return value
+
+    @field_validator("rss_url")
+    @classmethod
+    def _check_rss_url(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not is_valid_http_url(value):
+            raise ValueError("RSS URL должен быть абсолютной http(s)-ссылкой")
+        return value
 
 
 class NewsSourceResponse(NewsSourceBase):

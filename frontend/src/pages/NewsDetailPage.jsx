@@ -5,6 +5,7 @@ import { ru } from 'date-fns/locale'
 import { AlertCircle, ArrowLeft, Calendar, ExternalLink, Loader2, Tag, TrendingUp } from 'lucide-react'
 import api from '../hooks/api'
 import { getArticleSentiment, getSentimentLabel } from '../utils/format'
+import { safeHref } from '../utils/url'
 
 const SENTIMENT_TEXT = {
   positive: 'text-[var(--positive)]',
@@ -132,9 +133,9 @@ export default function NewsDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           К новостной ленте
         </button>
-        {article.url ? (
+        {safeHref(article.url) ? (
           <a
-            href={article.url}
+            href={safeHref(article.url)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-xl border border-[var(--primary-border)] px-3.5 py-2 text-sm font-medium text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)]"

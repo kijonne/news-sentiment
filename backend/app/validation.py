@@ -7,6 +7,7 @@
 """
 
 import re
+from urllib.parse import urlparse
 
 # Признаки попытки внедрить разметку/скрипт или SQL-конструкцию.
 _DANGEROUS_PATTERNS = [
@@ -48,3 +49,23 @@ def is_meaningless_title(title: str) -> bool:
     if len(set(text.lower())) <= 1:
         return True
     return False
+
+
+def is_valid_http_url(value: str) -> bool:
+    """True, только если строка — абсолютный http(s)-URL с хостом.
+
+    Отклоняет ``javascript:``, ``data:``, ``file:`` и любые иные схемы,
+    а также относительные/пустые значения. Используется для внешних веб-ссылок
+    (RSS-источники, ссылки на новости), которые отображаются как ``href``.
+    """
+    if not value or not isinstance(value, str):
+        return False
+    try:
+        parsed = urlparse(value.strip())
+    except Exception:
+        return False
+    if parsed.scheme not in ("http", "https"):
+        return False
+    if not parsed.netloc:
+        return False
+    return True

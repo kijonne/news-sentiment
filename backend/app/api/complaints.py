@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models import Complaint, ComplaintStatus, Article, UserArticle, User, UserArticleStatus
 from app.schemas import ComplaintCreate, ComplaintUpdate, ComplaintResponse, ComplaintListResponse
 from app.api.deps import require_authorized, require_moderator, require_admin, get_user_with_role
+from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/complaints", tags=["Complaints"])
 
@@ -75,7 +76,7 @@ async def get_complaint(
     return complaint
 
 
-@router.post("", response_model=ComplaintResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ComplaintResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit("complaint-create", 10, 300))])
 async def create_complaint(
     complaint_data: ComplaintCreate,
     db: Annotated[AsyncSession, Depends(get_db)],

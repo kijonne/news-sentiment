@@ -3,6 +3,7 @@ import { useArticles, useSources } from '../hooks/useAnalytics'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { ChevronLeft, ChevronRight, Search, Filter, X, ExternalLink, Loader2 } from 'lucide-react'
 import { clsx } from 'clsx'
+import { safeHref } from '../utils/url'
 
 const SentimentBadge = ({ label }) => {
   const config = {
@@ -36,7 +37,7 @@ const ArticleCard = ({ article }) => (
       </div>
       <div className="mt-3 flex gap-2">
         <a
-          href={article.url}
+          href={safeHref(article.url)}
           target="_blank"
           rel="noopener noreferrer"
           className="btn-secondary text-sm flex items-center gap-1"

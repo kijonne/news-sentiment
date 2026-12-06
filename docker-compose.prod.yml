@@ -1,0 +1,34 @@
+# Production-переопределения для MoodNews.
+#
+# Запуск (Compose v2.24+ из-за !reset):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Требуется .env (в git не хранится) с:
+#   ENVIRONMENT=production
+#   DEBUG=false
+#   SECRET_KEY=<сильный случайный секрет >=32 символов>
+#   POSTGRES_PASSWORD=<нестандартный пароль>
+#   DATABASE_URL=postgresql+asyncpg://<user>:<pass>@postgres:5432/news_sentiment
+#
+# Production-запуск:
+# - не публикует PostgreSQL наружу (только внутренняя сеть compose);
+# - запускает backend от непривилегированного пользователя app;
+# - отключает DEBUG и --reload;
+# - использует образ (без bind-mount кода), models монтируется read-only.
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD обязателен в production}
+    ports: !reset []
+
+  backend:
+    user: "app"
+    environment:
+      - ENVIRONMENT=production
+      - DEBUG=false
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL обязателен в production}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY обязателен в production}
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    volumes: !reset
+      - ./models:/app/models:ro

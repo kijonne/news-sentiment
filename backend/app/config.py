@@ -1,6 +1,12 @@
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
+from pydantic import Field, model_validator
+
+# Известные небезопасные dev-секреты, которые нельзя использовать в production.
+_DEV_SECRETS = {
+    "your-super-secret-key-change-in-production",
+    "dev-secret-key-change-in-production-min-32-characters-long",
+}
 
 
 class Settings(BaseSettings):
@@ -12,6 +18,8 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "news-sentiment-monolith"
+    # "development" (по умолчанию) | "production"
+    ENVIRONMENT: str = Field(default="development")
     DEBUG: bool = False
 
     DATABASE_URL: str = Field(
@@ -23,6 +31,23 @@ class Settings(BaseSettings):
         default="your-super-secret-key-change-in-production",
         description="Secret key for JWT token signing",
     )
+
+    @model_validator(mode="after")
+    def _enforce_production_security(self) -> "Settings":
+        """Fail-closed проверки для production (не применяется в development)."""
+        if self.ENVIRONMENT != "production":
+            return self
+        if self.DEBUG:
+            raise ValueError("DEBUG должен быть выключен в production")
+        if self.SECRET_KEY in _DEV_SECRETS or len(self.SECRET_KEY) < 32:
+            raise ValueError(
+                "SECRET_KEY должен быть сильным секретом (>=32 символов) в production"
+            )
+        if "postgres:postgres@" in self.DATABASE_URL:
+            raise ValueError(
+                "Стандартные учётные данные PostgreSQL запрещены в production"
+            )
+        return self
 
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30 * 24 * 60  # 30 days

@@ -11,6 +11,7 @@ import {
   getSentimentLabel,
   getTopicTag,
 } from '../utils/format'
+import { safeHref } from '../utils/url'
 
 const SENTIMENT_FILTERS = [
   { value: '', label: 'Все' },
@@ -64,7 +65,7 @@ const NewsCard = ({ article }) => {
   const sentiment = getArticleSentiment(article)
   const publishedAt = getPublishedDate(article)
   const title = article?.title || 'Без названия'
-  const articleUrl = article?.url
+  const articleUrl = safeHref(article?.url)
   const topic = getTopicTag(title)
 
   return (

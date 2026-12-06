@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import User, Role
 from app.schemas import ProfileResponse, ProfileUpdate
 from app.api.auth import get_current_active_user
+from app.rate_limit import rate_limit
 
 router = APIRouter(prefix="/api/profile", tags=["Profile"])
 
@@ -21,6 +22,31 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 MAX_FILE_SIZE = 5 * 1024 * 1024
 ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+# Соответствие расширения реально определённому формату содержимого.
+_EXT_TO_FORMAT = {
+    ".jpg": "jpeg",
+    ".jpeg": "jpeg",
+    ".png": "png",
+    ".webp": "webp",
+}
+
+
+def _detect_image_format(content: bytes) -> str | None:
+    """Определяет реальный формат изображения по сигнатуре содержимого.
+
+    Защита от подмены расширения/Content-Type: доверяем только magic bytes,
+    а не имени файла или заголовку Content-Type (оба контролируются клиентом).
+    """
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        # Минимальная проверка целостности PNG: наличие маркера конца.
+        if b"IEND" not in content[-64:]:
+            return None
+        return "png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "webp"
+    return None
 
 
 def get_avatar_path(filename: str) -> str:
@@ -97,7 +123,7 @@ async def update_profile(
     return _build_profile_response(user)
 
 
-@router.post("/avatar", response_model=ProfileResponse)
+@router.post("/avatar", response_model=ProfileResponse, dependencies=[Depends(rate_limit("avatar", 10, 300))])
 async def upload_avatar(
     current_user: Annotated[User, Depends(get_current_active_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -118,11 +144,42 @@ async def upload_avatar(
             detail="Неподдерживаемый MIME-тип. Используйте image/jpeg, image/png или image/webp.",
         )
 
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE:
+    # Проверяем размер ДО чтения содержимого в память (защита от DoS).
+    declared_size = getattr(file, "size", None)
+    if declared_size is not None and declared_size > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=400,
             detail="Размер файла не должен превышать 5 МБ.",
+        )
+
+    # Читаем чанками, не позволяя превысить лимит даже при неверном size.
+    content = bytearray()
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        content.extend(chunk)
+        if len(content) > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=400,
+                detail="Размер файла не должен превышать 5 МБ.",
+            )
+    content = bytes(content)
+
+    if not content:
+        raise HTTPException(status_code=400, detail="Пустой файл.")
+
+    # Проверяем реальный формат по содержимому, а не по расширению/Content-Type.
+    detected = _detect_image_format(content)
+    if detected is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Файл не является корректным изображением JPG, PNG или WebP.",
+        )
+    if _EXT_TO_FORMAT.get(file_ext) != detected:
+        raise HTTPException(
+            status_code=400,
+            detail="Расширение файла не соответствует его содержимому.",
         )
 
     if current_user.avatar_url:
@@ -133,6 +190,7 @@ async def upload_avatar(
         except Exception:
             pass
 
+    # Имя генерируется на сервере (uuid) — path traversal невозможен.
     new_filename = f"user_{current_user.id}_{uuid.uuid4().hex}{file_ext}"
     file_path = get_avatar_path(new_filename)
 

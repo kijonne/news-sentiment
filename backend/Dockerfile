@@ -25,6 +25,13 @@ RUN pip install --no-cache-dir --timeout 300 --retries 10 torch --index-url http
 
 COPY . .
 
+# Непривилегированный пользователь для production-запуска.
+# В development контейнер стартует от root (удобно для bind-mount ./backend),
+# в production docker-compose.prod.yml задаёт `user: "app"`.
+RUN addgroup --system app && adduser --system --ingroup app app \
+    && mkdir -p /app/uploads/avatars \
+    && chown -R app:app /app
+
 EXPOSE 8000
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

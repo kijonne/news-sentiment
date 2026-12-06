@@ -16,6 +16,7 @@ from app.services.sentiment import analyze_title
 from app.services.classifier import classify
 from app.services.anomaly_detector import check_anomalies
 from app.websocket import manager
+from app.validation import is_valid_http_url
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -174,7 +175,7 @@ class ScraperService:
                     "content": self._extract_content(entry),
                     "image_url": self._extract_image(entry),
                 }
-                if article_data["title"] and article_data["url"]:
+                if article_data["title"] and is_valid_http_url(article_data["url"]):
                     articles.append(article_data)
             return articles
         except Exception as e:
@@ -197,6 +198,8 @@ class ScraperService:
 
                 title = link.get_text(strip=True)
                 if len(title) < 10:
+                    continue
+                if not is_valid_http_url(href):
                     continue
 
                 articles.append(

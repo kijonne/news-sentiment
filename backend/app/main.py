@@ -1,7 +1,7 @@
 import logging
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket
+from fastapi import Depends, FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -12,6 +12,8 @@ from app.api import auth, analytics, profile, privacy, sources, community
 from app.api import roles, categories, user_articles, comments, likes, complaints, favorites
 from app.api import scraping_logs, currency_rates, sentiment_analysis
 from app.database import init_db, close_db, AsyncSessionLocal, seed_initial_roles
+from app.api.deps import require_admin, require_moderator
+from app.rate_limit import rate_limit
 from app.services.scraper import scraper_service, seed_initial_sources
 from app.services.parsers import parse_all_sources
 from app.services import cbr_service as cbr_service_module
@@ -183,7 +185,7 @@ async def health_check():
 
 
 @app.get("/scraper/status", tags=["Scraper"])
-async def scraper_status():
+async def scraper_status(_user=Depends(require_moderator)):
     return {
         "is_running": scraper_service.is_running,
         "last_run": scraper_service.last_run,
@@ -194,8 +196,8 @@ async def scraper_status():
     }
 
 
-@app.post("/scraper/run", tags=["Scraper"])
-async def trigger_scraper():
+@app.post("/scraper/run", tags=["Scraper"], dependencies=[Depends(rate_limit("scraper", 3, 300))])
+async def trigger_scraper(_user=Depends(require_admin)):
     if scraper_service.is_running:
         return {"status": "already_running"}
     async with AsyncSessionLocal() as db:
