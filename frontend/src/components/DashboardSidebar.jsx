@@ -77,7 +77,30 @@ export default function DashboardSidebar({ onNavigate, onClose, user, sourcesSum
   return (
     <div className="flex h-full w-72 shrink-0 flex-col bg-[var(--bg-sidebar)]">
       <div className="flex items-center justify-between px-5 pb-6 pt-6">
-        <BrandLogo />
+        <div className="flex items-center gap-2.5">
+          <svg
+            viewBox="0 0 32 32"
+            className="h-[30px] w-[30px] shrink-0"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="sideLogoGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor="#5BE7FF" />
+                <stop offset=".5" stopColor="#4F72FF" />
+                <stop offset="1" stopColor="#A855F7" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M8 6h12l4 4v12H8z"
+              fill="none"
+              stroke="url(#sideLogoGrad)"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <path d="M8 14 L16 20 L24 14 L24 22 L16 26 L8 22 Z" fill="url(#sideLogoGrad)" />
+          </svg>
+          <BrandLogo />
+        </div>
         {onClose ? (
           <button
             type="button"
@@ -130,9 +153,6 @@ export default function DashboardSidebar({ onNavigate, onClose, user, sourcesSum
         <p className="px-3 pb-2 pt-7 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
           Мой мониторинг
         </p>
-        <p className="px-3 pb-2 text-[10px] leading-4 text-[var(--text-muted)]">
-          Категории пока не заполнены на сервере — фильтр может вернуть пустой список.
-        </p>
         <div className="space-y-1">
           {MONITORING_ITEMS.map(({ label, icon, category }) => (
             <NavButton
@@ -145,12 +165,6 @@ export default function DashboardSidebar({ onNavigate, onClose, user, sourcesSum
           ))}
         </div>
       </nav>
-
-      {user ? (
-        <div className="border-t border-[var(--border)] px-5 py-4 text-[11px] text-[var(--text-muted)]">
-          {sourcesSummary?.active_sources ?? 0} активных источников
-        </div>
-      ) : null}
     </div>
   )
 }
