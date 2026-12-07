@@ -36,8 +36,8 @@ A full-stack web application that scrapes Russian news sources, performs sentime
 - **RBAC (Role-Based Access Control)**: 5 roles — unauthorized, authorized, contributor, moderator, admin
 - **Community Publishing**: Users with contributor+ roles can create articles, reviews, critiques; moderation workflow
 - **Currency Rates**: Official CBR (Central Bank of Russia) rates for RUB, USD, EUR, CNY with history
-- **User Authentication**: Secure JWT-based auth with password hashing (bcrypt), 2FA support
-- **Scheduled Processing**: Automated scraping (15 min), parsing (10 min), currency rates (60 min) via APScheduler
+- **User Authentication**: Secure JWT-based auth with password hashing (bcrypt)
+- **Scheduled Processing**: Automated scraping (30 min), parsing (10 min), currency rates (60 min) via APScheduler
 - **Modern UI**: React 18, Vite, Tailwind-like CSS variables, Recharts, responsive design
 - **RESTful API**: Well-documented FastAPI endpoints with Swagger UI at `/docs`
 - **Dockerized Deployment**: Single `docker-compose.yml` for PostgreSQL, Backend, Frontend
@@ -130,7 +130,7 @@ npm run dev  # Starts Vite dev server on http://localhost:5173
 
 | Role | Description | Permissions |
 |------|-------------|-------------|
-| **unauthorized** | Not logged in | View news feed, register, login |
+| **unauthorized** | Not logged in | Register, login |
 | **authorized** | Logged in user | View feed, filter/search, view sentiment stats & currency rates, view analytics, export reports, manage profile |
 | **contributor** | Content creator | All authorized + create/edit own articles, reviews, critiques |
 | **moderator** | Content reviewer | All authorized + approve/reject contributor content, handle complaints |
@@ -144,6 +144,10 @@ unauthorized (0) < authorized (1) < contributor (2) < moderator (3) < admin (4)
 ---
 
 ## API Endpoints
+
+> **Access:** the application is intended for authenticated users. After logging in,
+> all main sections (news feed, analytics, sources, community, profile, settings)
+> are available; unauthenticated requests to protected endpoints return `401`.
 
 ### Authentication
 - `POST /api/auth/register` — Register new user
@@ -185,7 +189,7 @@ unauthorized (0) < authorized (1) < contributor (2) < moderator (3) < admin (4)
 - `GET /api/analytics/keywords` — Top keywords
 
 ### Community (User Articles)
-- `GET /api/user-articles` — List published articles (public)
+- `GET /api/user-articles` — List published articles (requires authorization)
 - `GET /api/user-articles/me/articles` — My articles (author)
 - `POST /api/user-articles` — Create article (contributor+)
 - `GET /api/user-articles/{id}` — Get article
@@ -300,7 +304,7 @@ graph TD
 ### Background Jobs
 | Job | Interval | Description |
 |-----|----------|-------------|
-| `scraper_job` | 15 min | Fetches RSS feeds, creates articles |
+| `scraper_job` | 30 min | Fetches RSS feeds, creates articles |
 | `parser_job` | 10 min | Runs dedicated parsers for complex sources |
 | `currency_job` | 60 min | Fetches CBR daily rates, stores in currency_rates |
 
