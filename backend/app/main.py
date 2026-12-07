@@ -84,7 +84,7 @@ async def startup_initialization():
     # Configure scheduler
     scheduler.add_job(
         scheduled_scraper_job,
-        trigger=IntervalTrigger(minutes=15),
+        trigger=IntervalTrigger(minutes=settings.SCRAPER_INTERVAL_MINUTES),
         id="scraper_job",
         name="News Scraper",
         replace_existing=True,
@@ -104,7 +104,10 @@ async def startup_initialization():
         replace_existing=True,
     )
     scheduler.start()
-    logger.info("Scheduler started with 15/10/60 min interval")
+    logger.info(
+        "Scheduler started with %s/10/60 min interval",
+        settings.SCRAPER_INTERVAL_MINUTES,
+    )
 
     # Run jobs immediately on startup
     logger.info("Running initial scraper job...")
