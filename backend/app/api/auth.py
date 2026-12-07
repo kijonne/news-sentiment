@@ -84,11 +84,13 @@ def set_refresh_cookies(response: Response, refresh_token: str, csrf_token: str)
         samesite="lax",
     )
     # CSRF-cookie читается JS и дублируется в заголовке (double-submit).
+    # Path="/" — чтобы cookie была видна document.cookie на всех маршрутах SPA
+    # (иначе refresh с /api/auth/refresh падает с 403 при восстановлении сессии).
     response.set_cookie(
         key=settings.CSRF_COOKIE_NAME,
         value=csrf_token,
         max_age=max_age,
-        path=settings.REFRESH_COOKIE_PATH,
+        path="/",
         httponly=False,
         secure=_cookie_secure(),
         samesite="lax",
@@ -100,7 +102,7 @@ def clear_refresh_cookies(response: Response) -> None:
         key=settings.REFRESH_COOKIE_NAME, path=settings.REFRESH_COOKIE_PATH
     )
     response.delete_cookie(
-        key=settings.CSRF_COOKIE_NAME, path=settings.REFRESH_COOKIE_PATH
+        key=settings.CSRF_COOKIE_NAME, path="/"
     )
 
 
