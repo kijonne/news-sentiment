@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { ArrowDown, ArrowUp, Hash, Radio, Send } from 'lucide-react'
 import { formatNumber, formatSignedPercent } from '../utils/format'
+import SentimentIndexCard from './SentimentIndexCard'
 
 const Keywords = ({ words, loading, onKeywordClick }) => {
   if (loading && (!words || words.length === 0)) {
@@ -110,12 +111,17 @@ export default function RightSidebar({
   words,
   sources,
   loading,
+  indexStats,
+  indexLoading,
+  days = 7,
+  showKeywords = true,
   onKeywordClick,
   onAllSources,
   onOpenTelegram,
 }) {
   return (
     <div className="space-y-4">
+      {showKeywords && (
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="text-sm font-bold text-[var(--text-primary)]">Ключевые слова</h3>
@@ -128,6 +134,9 @@ export default function RightSidebar({
           Часто упоминания в выбранном периоде. Нажмите на тему для фильтрации ленты.
         </p>
       </section>
+      )}
+
+      <SentimentIndexCard stats={indexStats} days={days} loading={indexLoading} />
 
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5">
         <div className="mb-4 flex items-center justify-between gap-3">

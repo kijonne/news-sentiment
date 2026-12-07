@@ -2,11 +2,10 @@ import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, Loader2, Search } from 'lucide-react'
 import StatsGrid from '../components/StatsGrid'
-import ChartsSection from '../components/ChartsSection'
 import NewsFeed from '../components/NewsFeed'
 import RightSidebar from '../components/RightSidebar'
 import { useNewsFeed } from '../hooks/useNewsFeed'
-import { useSentimentStats, useSentimentTrend, useSources, useSourceSummary } from '../hooks/useAnalytics'
+import { useSentimentStats, useSources, useSourceSummary } from '../hooks/useAnalytics'
 
 const ErrorDisplay = ({ message, onRetry }) => (
   <div className="flex min-h-[300px] items-center justify-center rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-8">
@@ -38,7 +37,6 @@ export default function HomePage() {
 
   const feed = useNewsFeed({ categoryId, query })
   const { data: sentimentStats, loading: statsLoading } = useSentimentStats(7)
-  const { data: sentimentTrend, loading: trendLoading } = useSentimentTrend(7, null, 'day')
   const { data: sourcesData } = useSources(true)
   const { data: sourcesSummary } = useSourceSummary()
 
@@ -93,6 +91,9 @@ export default function HomePage() {
                 words={feed.words}
                 sources={feed.topSources}
                 loading={feed.loading}
+                indexStats={sentimentStats}
+                indexLoading={statsLoading || feed.loading}
+                days={7}
                 onKeywordClick={handleKeywordClick}
                 onAllSources={openAllSources}
               />
@@ -107,8 +108,10 @@ export default function HomePage() {
     <>
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">Главная</h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
+          <h1 className="text-[30px] font-bold leading-[1.15] tracking-tight text-[var(--text-primary)] sm:text-[36px]">
+            Главная
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-5 text-[var(--text-muted)]">
             Обзор тональности новостей и активности источников
           </p>
         </div>
@@ -145,12 +148,6 @@ export default function HomePage() {
             days={7}
             loading={statsLoading || feed.loading}
           />
-          <ChartsSection
-            trendData={sentimentTrend}
-            stats={sentimentStats}
-            days={7}
-            loading={trendLoading || feed.loading}
-          />
           <NewsFeed
             articles={feed.articles}
             total={feed.totalCount}
@@ -168,10 +165,12 @@ export default function HomePage() {
         </div>
         <aside className="col-span-12 space-y-6 xl:col-span-3" aria-label="Дополнительная аналитика">
           <RightSidebar
-            words={feed.words}
             sources={feed.topSources}
             loading={feed.loading}
-            onKeywordClick={handleKeywordClick}
+            indexStats={sentimentStats}
+            indexLoading={statsLoading || feed.loading}
+            days={7}
+            showKeywords={false}
             onAllSources={openAllSources}
           />
         </aside>

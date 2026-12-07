@@ -1,4 +1,4 @@
-import { TrendingDown, TrendingUp } from 'lucide-react'
+import { Newspaper, Server, TrendingDown, TrendingUp } from 'lucide-react'
 import { formatNumber, formatPercent, formatSignedPoints, formatSignedPercent } from '../utils/format'
 
 const CardSkeleton = () => (
@@ -14,7 +14,7 @@ const DeltaBadge = ({ value, suffix, positive }) => {
   const isPositive = positive ?? value >= 0
   return (
     <span
-      className={`inline-flex items-center gap-1 text-xs font-semibold ${
+      className={`inline-flex items-center gap-1 text-sm font-semibold ${
         isPositive ? 'text-[var(--positive)]' : 'text-[var(--negative)]'
       }`}
     >
@@ -28,24 +28,55 @@ const DeltaBadge = ({ value, suffix, positive }) => {
   )
 }
 
+const TONE_ICONS = {
+  positive: <TrendingUp className="h-4 w-4 text-[var(--mood-positive)]" strokeWidth={2.2} />,
+  negative: <TrendingDown className="h-4 w-4 text-[var(--mood-negative)]" strokeWidth={2.2} />,
+  sources: <Server className="h-4 w-4 text-[var(--primary)]" strokeWidth={2.2} />,
+  neutral: <Newspaper className="h-4 w-4 text-[var(--primary)]" strokeWidth={2.2} />,
+}
+
 const StatCard = ({ label, value, caption, delta, deltaSuffix, tone = 'neutral', loading }) => {
-  const toneClasses = {
-    positive: 'text-[var(--positive)]',
-    negative: 'text-[var(--negative)]',
+  const toneColors = {
+    positive: 'text-[var(--mood-positive)]',
+    negative: 'text-[var(--mood-negative)]',
     neutral: 'text-[var(--text-primary)]',
+    sources: 'text-[var(--primary)]',
+  }
+
+  const toneBg = {
+    positive: 'bg-[var(--mood-positive)]/15',
+    negative: 'bg-[var(--mood-negative)]/15',
+    neutral: 'bg-[var(--primary)]/15',
+    sources: 'bg-[var(--primary)]/15',
+  }
+
+  const toneText = {
+    positive: 'text-[var(--mood-positive)]',
+    negative: 'text-[var(--mood-negative)]',
+    neutral: 'text-[var(--primary)]',
+    sources: 'text-[var(--primary)]',
   }
 
   if (loading) return <CardSkeleton />
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 transition-colors hover:border-[var(--primary-border)]">
-      <p className="text-[13px] font-medium text-[var(--text-muted)]">{label}</p>
+    <article className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 transition-colors hover:border-[var(--primary-border)]">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${toneBg[tone]}`}>
+            {TONE_ICONS[tone]}
+          </span>
+          <p className="text-[16px] font-bold tracking-tight text-[var(--text-primary)]">
+            {label}
+          </p>
+        </div>
+      </div>
 
-      <p className={`mt-4 text-[34px] font-bold leading-none tracking-tight ${toneClasses[tone]}`}>
+      <p className={`mt-1 text-[34px] font-bold leading-none tracking-tight tabular-nums ${toneColors[tone]}`}>
         {value}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)]">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-secondary)]">
         {caption ? <span>{caption}</span> : null}
         <DeltaBadge value={delta} suffix={deltaSuffix} />
       </div>
@@ -104,7 +135,7 @@ export default function StatsGrid({ stats, previousStats, sourcesSummary, days =
         label="Подключено источников"
         value={formatNumber(totalSources)}
         caption={`${formatNumber(activeSources)} активны`}
-        tone="neutral"
+        tone="sources"
       />
     </section>
   )

@@ -54,7 +54,7 @@ export default function DashboardHeader({
   const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Аналитик'
 
   return (
-    <header className="sticky top-0 z-30 h-[76px] bg-[#0D0D12] border-b border-[#292933] px-8">
+    <header className="sticky top-0 z-30 h-[76px] bg-[#F3F4F6] dark:bg-[#0D0D12] border-b border-[#E2E8F0] dark:border-[#292933] px-8">
       <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4">
         {onOpenMenu ? (
           <button
@@ -84,7 +84,7 @@ export default function DashboardHeader({
           ))}
         </nav>
 
-        <div className="flex items-center gap-1.5 rounded-md border border-[#292933] bg-[#181820] px-2.5 py-[6px] min-w-0 flex-1 md:max-w-md lg:max-w-xl">
+        <div className="flex items-center gap-1.5 rounded-md border border-[#D1D5DB] dark:border-[#292933] bg-[#FFFFFF] dark:bg-[#181820] px-2.5 py-[6px] min-w-0 flex-1 md:max-w-md lg:max-w-xl">
           <label htmlFor="news-search" className="sr-only">
             Поиск новостей, тем, источников
           </label>
@@ -97,7 +97,7 @@ export default function DashboardHeader({
               if (event.key === 'Enter') onSearch()
             }}
             placeholder="Поиск новостей, тем, источниками"
-            className="w-full bg-transparent text-[13px] text-[#F2F0F5] placeholder:text-[#727285] outline-none"
+            className="w-full bg-transparent text-[13px] text-[#0F172A] dark:text-[#F2F0F5] placeholder:text-[#9CA3AF] dark:placeholder:text-[#727285] outline-none"
           />
           {searchQuery ? (
             <button
@@ -107,7 +107,7 @@ export default function DashboardHeader({
                 onSearch()
               }}
               aria-label="Очистить поиск"
-              className="text-[#A0A0B1] transition-colors hover:text-[#F2F0F5]"
+              className="text-[#6B7280] dark:text-[#A0A0B1] transition-colors hover:text-[#0F172A] dark:hover:text-[#F2F0F5]"
             >
               <Search aria-hidden="true" className="h-[14px] w-[14px]" />
             </button>
@@ -116,7 +116,7 @@ export default function DashboardHeader({
               type="button"
               onClick={onSearch}
               aria-label="Искать"
-              className="text-[#A0A0B1] transition-colors hover:text-[#F2F0F5]"
+              className="text-[#6B7280] dark:text-[#A0A0B1] transition-colors hover:text-[#0F172A] dark:hover:text-[#F2F0F5]"
             >
               <Search aria-hidden="true" className="h-[14px] w-[14px]" />
             </button>

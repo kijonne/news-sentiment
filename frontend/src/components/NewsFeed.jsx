@@ -73,16 +73,16 @@ const NewsCard = ({ article }) => {
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card-active)] text-[11px] font-bold text-[var(--text-secondary)]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--bg-card-active)] text-[11px] font-bold text-[var(--text-secondary)]">
               {source.charAt(0).toUpperCase()}
             </span>
-            <span className="text-sm font-semibold text-[var(--text-primary)]">{source}</span>
-            <span className="text-xs text-[var(--text-muted)]">
+            <span className="text-base font-semibold text-[var(--text-primary)]">{source}</span>
+            <span className="text-sm text-[var(--text-muted)]">
               {formatRelativeTime(publishedAt)} · {formatClock(publishedAt)}
             </span>
             {topic ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
-                <Tag aria-hidden="true" className="h-2.5 w-2.5" strokeWidth={2.6} />
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                <Tag aria-hidden="true" className="h-3 w-3" strokeWidth={2.6} />
                 {topic}
               </span>
             ) : null}
@@ -239,7 +239,7 @@ export default function NewsFeed({
 
   const chipClass = (active) =>
     clsx(
-      'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
+      'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors',
       active
         ? 'border-transparent bg-[var(--brand)] text-white'
         : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--primary-border)] hover:text-[var(--text-primary)]',
@@ -248,10 +248,10 @@ export default function NewsFeed({
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="news-feed-title">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <h2 id="news-feed-title" className="text-base font-bold text-[var(--text-primary)]">
+        <h2 id="news-feed-title" className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
           Новостная лента
         </h2>
-        <p className="text-xs text-[var(--text-muted)]">
+        <p className="text-sm text-[var(--text-muted)]">
           {rangeStart}-{rangeEnd} из {formatNumber(total)} публикаций
         </p>
       </div>

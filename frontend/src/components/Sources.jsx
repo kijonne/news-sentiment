@@ -10,6 +10,10 @@ import {
   ChevronRight,
   ExternalLink,
   X,
+  Check,
+  Gauge,
+  Newspaper,
+  Server,
 } from 'lucide-react'
 import { useSourcesPage } from '../hooks/useSourcesPage'
 import { useAuth } from '../hooks/useAuth'
@@ -56,14 +60,25 @@ const statusTone = (score) => {
   return 'text-[#96A3BA]'
 }
 
-const StatCard = ({ label, value, valueClassName, subtext }) => (
-  <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg-card)] p-5">
-    <p className="text-[13px] font-medium text-[var(--text-muted)]">{label}</p>
-    <p className={`mt-2.5 text-[34px] font-bold leading-none tracking-tight ${valueClassName}`}>
+const StatCard = ({ label, value, valueClassName, subtext, icon, iconBg }) => (
+  <article className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-5 transition-colors hover:border-[var(--primary-border)]">
+    <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center gap-2">
+        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${iconBg}`}>
+          {icon}
+        </span>
+        <p className="text-[16px] font-bold tracking-tight text-[var(--text-primary)]">
+          {label}
+        </p>
+      </div>
+    </div>
+
+    <p className={`mt-1 text-[34px] font-bold leading-none tracking-tight tabular-nums ${valueClassName}`}>
       {value}
     </p>
-    {subtext && <p className="mt-3 text-[11px] leading-[16px] text-[var(--text-muted)]">{subtext}</p>}
-  </div>
+
+    {subtext && <p className="mt-3 text-[13px] leading-5 text-[var(--text-secondary)]">{subtext}</p>}
+  </article>
 )
 
 const StatusBadge = ({ active }) => (
@@ -425,19 +440,35 @@ const Sources = () => {
 
       {/* Source statistics */}
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Все источники" value={formatNumber(summary.total_sources)} valueClassName="text-[var(--brand-bright)]" />
-        <StatCard label="Активных" value={formatNumber(summary.active_sources)} valueClassName="text-[var(--positive)]" />
+        <StatCard
+          label="Все источники"
+          value={formatNumber(summary.total_sources)}
+          valueClassName="text-[var(--brand-bright)]"
+          icon={<Server className="h-4 w-4 text-[var(--primary)]" strokeWidth={2.2} />}
+          iconBg="bg-[var(--primary)]/15"
+        />
+        <StatCard
+          label="Активных"
+          value={formatNumber(summary.active_sources)}
+          valueClassName="text-[var(--positive)]"
+          icon={<Check className="h-4 w-4 text-[var(--mood-positive)]" strokeWidth={2.2} />}
+          iconBg="bg-[var(--mood-positive)]/10"
+        />
         <StatCard
           label="Статей"
           value={formatNumber(summary.total_articles)}
           valueClassName="text-[var(--negative)]"
           subtext="за выбранный период"
+          icon={<Newspaper className="h-4 w-4 text-[var(--primary)]" strokeWidth={2.2} />}
+          iconBg="bg-[var(--primary)]/15"
         />
         <StatCard
           label="Средний тон"
           value={formatScore(summary.avg_score)}
           valueClassName="text-[var(--text-primary)]"
           subtext="от −1 до 1"
+          icon={<Gauge className="h-4 w-4 text-[var(--primary)]" strokeWidth={2.2} />}
+          iconBg="bg-[var(--primary)]/15"
         />
       </div>
 
