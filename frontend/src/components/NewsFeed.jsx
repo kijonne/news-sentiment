@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { format, formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
-import { ChevronDown, ChevronLeft, Filter, LayoutList, SlidersHorizontal, Tag, User } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Filter, LayoutList, SlidersHorizontal, Tag, User } from 'lucide-react'
 import {
   formatNumber,
   formatSigned,
