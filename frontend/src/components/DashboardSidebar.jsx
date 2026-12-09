@@ -1,7 +1,9 @@
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
 import { clsx } from 'clsx'
 import {
   BarChart2,
+  ChevronDown,
   Coins,
   Cpu,
   LayoutDashboard,
@@ -9,8 +11,10 @@ import {
   Newspaper,
   Radio,
   Settings,
+  User,
   X,
 } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth'
 
 const WORKSPACE_ITEMS = [
   { label: 'Дашборд', icon: LayoutDashboard, to: '/', end: true },
@@ -24,6 +28,13 @@ const MONITORING_ITEMS = [
   { label: 'Все новости', icon: Newspaper, category: '' },
   { label: 'Технологии и ИИ', icon: Cpu, category: '2' },
   { label: 'Экономика', icon: Coins, category: '1' },
+]
+
+const TEST_ACCOUNTS = [
+  { email: 'user@example.com', password: 'user123', label: 'Авторизованный (user)' },
+  { email: 'contributor@example.com', password: 'contributor123', label: 'Контрибьютор' },
+  { email: 'moder@example.com', password: 'moder123', label: 'Модератор' },
+  { email: 'admin@example.com', password: 'admin123', label: 'Администратор' },
 ]
 
 function BrandLogo() {
@@ -67,11 +78,20 @@ const NavButton = ({ active, icon: Icon, label, onClick }) => (
 export default function DashboardSidebar({ onNavigate, onClose, user, sourcesSummary }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const [switchAccountOpen, setSwitchAccountOpen] = useState(false)
+  const { login, logout } = useAuth()
   const activeCategory = searchParams.get('category') || ''
 
   const go = (to) => {
     onNavigate?.(to)
     navigate(to)
+  }
+
+  const handleSwitchAccount = async (account) => {
+    await logout()
+    await login(account.email, account.password)
+    setSwitchAccountOpen(false)
+    window.location.reload()
   }
 
   return (
@@ -164,6 +184,46 @@ export default function DashboardSidebar({ onNavigate, onClose, user, sourcesSum
             />
           ))}
         </div>
+
+        <div className="mt-4 px-3 space-y-1">
+          <button
+            type="button"
+            onClick={() => setSwitchAccountOpen((prev) => !prev)}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-active)] hover:text-[var(--text-primary)]"
+          >
+            <User className="h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <span className="truncate">Сменить аккаунт</span>
+            <ChevronDown className="ml-auto h-[18px] w-[18px] shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+          </button>
+        </div>
+
+        {switchAccountOpen && (
+          <div className="px-3 pb-2">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] shadow-lg z-50">
+              <div className="p-3 border-b border-[var(--border)]">
+                <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
+                  Выберите аккаунт
+                </p>
+              </div>
+              <div className="py-2">
+                {TEST_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => handleSwitchAccount(acc)}
+                    className="flex w-full items-center gap-3 px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] transition-colors border-b border-[var(--border-subtle)] last:border-0"
+                  >
+                    <span className="w-3 h-3 rounded-full bg-[var(--primary)]" />
+                    <span className="truncate">{acc.label}</span>
+                    <span className="ml-auto text-xs text-[var(--text-muted)] truncate max-w-[120px]">
+                      {acc.email}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </nav>
     </div>
   )
