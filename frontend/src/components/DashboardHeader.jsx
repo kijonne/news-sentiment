@@ -26,16 +26,10 @@ export default function DashboardHeader({
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef(null)
 
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
-  const [selectedAccount, setSelectedAccount] = useState(null)
-
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setProfileOpen(false)
-      }
-      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target)) {
-        setAccountMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -59,24 +53,6 @@ export default function DashboardHeader({
   const initials = (user?.name || 'А').trim().charAt(0).toUpperCase()
   const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Аналитик'
 
-  const testAccounts = [
-    { email: 'user@example.com', password: 'user123', role: 'authorized', label: 'Авторизованный' },
-    { email: 'contributor@example.com', password: 'contributor123', role: 'contributor', label: 'Контрибьютор' },
-    { email: 'moder@example.com', password: 'moder123', role: 'moderator', label: 'Модератор' },
-    { email: 'admin@example.com', password: 'admin123', role: 'admin', label: 'Админ' },
-  ]
-
-  const switchAccount = async (account) => {
-    setSelectedAccount(account.email)
-    onLogout()
-    // После логаута attempts to login under the new account
-    // В реальном приложении здесь был бы вызов login(email, password)
-    // Для демонстрации просто устанавливаем состояние
-    setProfileOpen(false)
-    setAccountMenuOpen(false)
-    setSelectedAccount(null)
-  }
-
   return (
     <header className="sticky top-0 z-30 h-[76px] bg-[#F3F4F6] dark:bg-[#0D0D12] border-b border-[#E2E8F0] dark:border-[#292933] px-8">
       <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4">
@@ -91,120 +67,152 @@ export default function DashboardHeader({
           </button>
         ) : null}
 
-        <div className="flex items-center gap-3">
-          {/* Кнопка аккаунта */}
-          <div
-            ref={accountMenuRef}
-            className="relative inline-flex items-center gap-2"
-            onClick={e => e.stopPropagation()}
-          >
+        <nav aria-label="Хлебные крошки" className="hidden shrink-0 items-center gap-2 text-sm md:flex">
+          {breadcrumb.map((crumb, index) => (
+            <span key={crumb} className="flex items-center gap-2">
+              {index > 0 && <span className="text-[var(--text-muted)]">/</span>}
+              <span
+                className={clsx(
+                  index === breadcrumb.length - 1
+                    ? 'font-semibold text-[var(--text-primary)]'
+                    : 'text-[var(--text-muted)]',
+                )}
+              >
+                {crumb}
+              </span>
+            </span>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-1.5 rounded-md border border-[#D1D5DB] dark:border-[#292933] bg-[#FFFFFF] dark:bg-[#181820] px-2.5 py-[6px] min-w-0 flex-1 md:max-w-md lg:max-w-xl">
+          <label htmlFor="news-search" className="sr-only">
+            Поиск новостей, тем, источников
+          </label>
+          <input
+            id="news-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => onSearchChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onSearch()
+            }}
+            placeholder="Поиск новостей, тем, источниками"
+            className="w-full bg-transparent text-[13px] text-[#0F172A] dark:text-[#F2F0F5] placeholder:text-[#9CA3AF] dark:placeholder:text-[#727285] outline-none"
+          />
+          {searchQuery ? (
             <button
               type="button"
-              onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--primary-border)]"
-              aria-label="Меню аккаунта"
+              onClick={() => {
+                onSearchClear?.()
+                onSearch()
+              }}
+              aria-label="Очистить поиск"
+              className="text-[#6B7280] dark:text-[#A0A0B1] transition-colors hover:text-[#0F172A] dark:hover:text-[#F2F0F5]"
             >
-              <span className="text-[11px] font-medium text-[var(--text-primary)]">
-                {user?.name || 'Профиль'}
-              </span>
+              <Search aria-hidden="true" className="h-[14px] w-[14px]" />
             </button>
-            <ChevronDown className="h-3.5 w-3.5 text-[var(--text-secondary)] ml-1" />
-          </div>
-
-          {/* Выпадающее меню аккаунта */}
-          {accountMenuOpen && (
-            <div
-              ref={profileRef}
-              className="absolute right-0 mt-2 w-64 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-lg z-50 animate-fade-in-down"
-              style={{ minWidth: 180 }}
+          ) : (
+            <button
+              type="button"
+              onClick={onSearch}
+              aria-label="Искать"
+              className="text-[#6B7280] dark:text-[#A0A0B1] transition-colors hover:text-[#0F172A] dark:hover:text-[#F2F0F5]"
             >
-              <div className="flex items-center gap-3 pb-3 border-b border-[var(--border)]">
-                <img
-                  src="/MoodNewsLogo.svg"
-                  alt="MoodNews"
-                  className="h-8 w-8"
-                  style={{ marginLeft: '12px', marginRight: '16px', marginTop: '8px' }}
-                />
-                <p className="mt-1 text-sm text-[var(--text-primary)]">MoodNews</p>
-              </div>
-
-              {/* Пункт "Настройки" */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen(false)}
-                  onClick={() => onNavigate('/settings')}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-[var(--text-primary)] hover:bg-[var(--border-subtle)] transition-colors cursor-pointer"
-                >
-                  <Settings className="h-4 w-4 me-2" />
-                  Настройки
-                </button>
-              </div>
-
-              {/* Подменю "Смена аккаунта" */}
-              {selectedAccount && (
-                <div className="mt-3 p-3 rounded-lg bg-[var(--border-subtle)] text-sm">
-                  <p className="text-[var(--text-primary)] font-medium mb-2">
-                    Смена аккаунта: {selectedAccount}
-                  </p>
-                  <p className="text-[var(--text-muted)] text-xs">Для смены аккаунта необходимо выполнить повторный вход</p>
-                </div>
-              )}
-
-              {/* Список тестовых аккаунтов */}
-              {(!selectedAccount || selectedAccount === 'user@example.com') && (
-                <div className="mt-3 space-y-1">
-                  {testAccounts.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      onClick={() => switchAccount(acc)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-[var(--border-subtle)] transition-colors cursor-pointer"
-                    >
-                      <span className="w-3 h-3 rounded-full bg-[var(--primary)] mr-2" />
-                      <span>{acc.label}: {acc.email}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Остальные аккаунты */}
-              {selectedAccount && selectedAccount !== 'user@example.com' && (
-                <div className="mt-3 space-y-1">
-                  <p className="text-[var(--text-muted)] text-xs">Активный аккаунт: {selectedAccount}</p>
-                  {testAccounts.map((acc) => {
-                    if (acc.email !== selectedAccount) {
-                      return (
-                        <button
-                          key={acc.email}
-                          type="button"
-                          onClick={() => switchAccount(acc)}
-                          className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-[var(--border-subtle)] transition-colors cursor-pointer"
-                        >
-                          <span className="w-3 h-3 rounded-full bg-[var(--primary)] mr-2" />
-                          <span>{acc.label}: {acc.email}</span>
-                        </button>
-                      )
-                    }
-                  })}
-                </div>
-              )}
-
-              {/* Выход */}
-              <div className="mt-4 pt-4 border-t border-[var(--border)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountMenuOpen(false)
-                    onLogout()
-                  }}
-                  className="w-full py-2 rounded-lg text-sm text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
-                >
-                  Выйти
-                </button>
-              </div>
-            </div>
+              <Search aria-hidden="true" className="h-[14px] w-[14px]" />
+            </button>
           )}
+        </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <div ref={profileRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setProfileOpen((prev) => !prev)}
+              aria-expanded={profileOpen}
+              className="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors hover:bg-[var(--bg-card-active)]"
+            >
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user?.name || 'Профиль'}
+                  className="h-9 w-9 rounded-full object-cover"
+                />
+              ) : (
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--brand)] text-xs font-bold text-white">
+                  {initials}
+                </span>
+              )}
+              <span className="hidden text-left leading-4 sm:block">
+                <span className="block max-w-[140px] truncate text-xs font-semibold text-[var(--text-primary)]">
+                  {user?.name || 'Алексей Ким'}
+                </span>
+                <span className="block text-[11px] text-[var(--text-muted)]">{roleLabel}</span>
+              </span>
+              <ChevronDown aria-hidden="true" className="hidden h-4 w-4 text-[var(--text-muted)] sm:block" strokeWidth={2.2} />
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] shadow-2xl">
+                <div className="flex flex-col items-center gap-3 border-b border-[var(--border)] p-5">
+                  {user?.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user?.name || 'Профиль'}
+                      className="h-16 w-16 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--brand)] text-xl font-bold text-white">
+                      {initials}
+                    </span>
+                  )}
+                  <div className="text-center">
+                    <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      {user?.name || 'Алексей Ким'}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)]">{user?.email}</p>
+                    <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--primary-border)] bg-[var(--bg-secondary)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--brand-bright)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-bright)]" />
+                      {roleLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {registrationDate && (
+                  <div className="flex items-center gap-2 border-b border-[var(--border)] px-5 py-3">
+                    <Clock3 aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" />
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Зарегистрирован:{' '}
+                      <span className="font-medium text-[var(--text-secondary)]">
+                        {registrationDate}
+                      </span>
+                    </span>
+                  </div>
+                )}
+
+                <div className="p-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false)
+                      onNavigate('/settings')
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-card-active)] hover:text-[var(--text-primary)]"
+                  >
+                    <Settings aria-hidden="true" className="h-4 w-4 text-[var(--text-muted)]" />
+                    Настройки
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--negative)] transition-colors hover:bg-[var(--negative)]/10"
+                  >
+                    <LogOut aria-hidden="true" className="h-4 w-4" />
+                    Выйти из аккаунта
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>
