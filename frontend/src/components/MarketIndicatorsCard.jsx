@@ -17,13 +17,20 @@ function formatValue(value, unit) {
   return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 }).format(value)
 }
 
+function formatDateSafe(value, options = {}) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('ru-RU', options)
+}
+
 function ChartTooltip({ active, payload, label, unit }) {
   if (!active || !payload?.length) return null
   const data = payload[0].payload
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3 shadow-2xl">
       <p className="mb-2 text-xs font-semibold text-[var(--text-primary)]">
-        {data?.observedAt ? new Date(data.observedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : label}
+        {data?.observedAt ? formatDateSafe(data.observedAt, { day: 'numeric', month: 'long' }) : label}
       </p>
       <div className="flex items-center justify-between gap-6 text-xs">
         <span className="text-[var(--text-secondary)]">Значение</span>
@@ -75,7 +82,7 @@ export default function MarketIndicatorsCard({ item, period }) {
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
             Источник: Банк России
-            {item?.source_url ? ` · {item.source_url}` : ''}
+            {item?.source_url ? ` · ${item.source_url}` : ''}
           </p>
         </div>
         {item?.latest_value !== null && item?.latest_value !== undefined ? (
@@ -94,7 +101,7 @@ export default function MarketIndicatorsCard({ item, period }) {
 
       {item?.latest_observed_at && (
         <div className="mt-2 text-[11px] text-[var(--text-muted)]">
-          Дата наблюдения: {new Date(item.latest_observed_at).toLocaleString('ru-RU')}
+          Дата наблюдения: {formatDateSafe(item.latest_observed_at)}
         </div>
       )}
 
@@ -112,11 +119,9 @@ export default function MarketIndicatorsCard({ item, period }) {
               <XAxis
                 dataKey="label"
                 tickFormatter={(v) => {
-                  try {
-                    return new Date(v).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
-                  } catch {
-                    return v
-                  }
+                  const date = new Date(v)
+                  if (Number.isNaN(date.getTime())) return v
+                  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
                 }}
                 tickLine={false}
                 axisLine={false}
