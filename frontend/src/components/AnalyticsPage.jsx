@@ -20,8 +20,10 @@ import {
   useSentimentStats,
   useSentimentTrend,
   useSourceSummary,
+  useSources,
 } from '../hooks/useAnalytics'
 import { formatNumber } from '../utils/format'
+import ExportPanel from './ExportPanel'
 
 const MONTHS = [
   'янв',
@@ -98,6 +100,9 @@ export default function AnalyticsPage() {
   const sourceFilter = ''
   const topicFilter = ''
   const [exporting, setExporting] = useState(false)
+  const [exportPanelOpen, setExportPanelOpen] = useState(false)
+
+  const { data: exportSources } = useSources(true)
 
   const days = getDaysFromPeriod(period, customRange)
   const sourceId = sourceFilter ? Number(sourceFilter) : null
@@ -239,6 +244,25 @@ export default function AnalyticsPage() {
     }
   }, [trendRows, currentStats, period])
 
+  const handleExportFromPanel = useCallback(
+    (filters) => {
+      setPeriod(filters.period)
+      if (filters.customRange) {
+        setCustomRange(filters.customRange)
+      } else {
+        setCustomRange({ from: '', to: '' })
+      }
+      if (filters.sourceId) {
+        setSourceFilter(filters.sourceId.toString())
+      } else {
+        setSourceFilter('')
+      }
+      setExportPanelOpen(false)
+      handleExport()
+    },
+    [handleExport]
+  )
+
   const error = stats.error
 
   if (error) {
@@ -268,9 +292,18 @@ export default function AnalyticsPage() {
           setPeriod(next)
           if (next !== 'custom') setCustomRange({ from: '', to: '' })
         }}
-        onExport={handleExport}
+        onExport={() => setExportPanelOpen(!exportPanelOpen)}
         exporting={exporting}
       />
+
+      {exportPanelOpen && (
+        <ExportPanel
+          open={exportPanelOpen}
+          onClose={() => setExportPanelOpen(false)}
+          onExport={handleExportFromPanel}
+          sources={exportSources ?? []}
+        />
+      )}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <PeriodSelector
