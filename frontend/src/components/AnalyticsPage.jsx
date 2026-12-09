@@ -23,6 +23,7 @@ import {
   useSources,
 } from '../hooks/useAnalytics'
 import { formatNumber } from '../utils/format'
+import api from '../hooks/api'
 import ExportPanel from './ExportPanel'
 
 const MONTHS = [
@@ -96,11 +97,11 @@ export default function AnalyticsPage() {
   const navigate = useNavigate()
   const [period, setPeriod] = useState('7d')
   const [customRange, setCustomRange] = useState({ from: '', to: '' })
-  // Выбор источника/темы для графиков убран — аналитика строится по всем данным.
-  const sourceFilter = ''
-  const topicFilter = ''
+  const [sourceFilter, setSourceFilter] = useState('')
+  const [topicFilter, setTopicFilter] = useState('')
   const [exporting, setExporting] = useState(false)
   const [exportPanelOpen, setExportPanelOpen] = useState(false)
+  const [exportTone, setExportTone] = useState('all')
 
   const { data: exportSources } = useSources(true)
 
@@ -227,22 +228,41 @@ export default function AnalyticsPage() {
   }, [topics.data, topicFilter])
 
   const handleExport = useCallback(() => {
+    const sourceId = sourceFilter ? Number(sourceFilter) : null
+    const params = new URLSearchParams({
+      days: String(days),
+    })
+    if (sourceId) params.set('source_id', String(sourceId))
+    if (exportTone !== 'all') params.set('sentiment_label', exportTone)
+    if (customRange.from) params.set('date_from', customRange.from)
+    if (customRange.to) params.set('date_to', customRange.to)
+
     setExporting(true)
-    try {
-      const csv = buildCsv(trendRows, currentStats)
-      const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `moodnews-analytics-${period}.csv`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
-    } finally {
-      setExporting(false)
-    }
-  }, [trendRows, currentStats, period])
+    api
+      .get(`/analytics/export?${params.toString()}`, {
+        responseType: 'blob',
+        timeout: 60000,
+      })
+      .then((response) => {
+        const url = window.URL.createObjectURL(new Blob([response.data]))
+        const link = document.createElement('a')
+        link.href = url
+        const filename = response.headers['content-disposition']
+          ?.match(/filename="(.+)"/)?.[1]
+          || `moodnews-analytics-${days}d.xlsx`
+        link.download = filename
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+      })
+      .catch((err) => {
+        console.error('Export failed:', err)
+      })
+      .finally(() => {
+        setExporting(false)
+      })
+  }, [days, sourceFilter, exportTone, customRange.from, customRange.to])
 
   const handleExportFromPanel = useCallback(
     (filters) => {
@@ -256,6 +276,9 @@ export default function AnalyticsPage() {
         setSourceFilter(filters.sourceId.toString())
       } else {
         setSourceFilter('')
+      }
+      if (filters.tone) {
+        setExportTone(filters.tone)
       }
       setExportPanelOpen(false)
       handleExport()

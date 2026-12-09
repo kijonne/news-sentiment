@@ -1,9 +1,18 @@
 from datetime import datetime, timedelta
 from collections import Counter, defaultdict
+from io import BytesIO
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select, case
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select, case, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+except Exception:  # pragma: no cover - openpyxl is a hard dependency
+    Workbook = None  # type: ignore
 
 from app.database import get_db
 from app.models import Article, NewsSource, SentimentLabel
@@ -390,8 +399,7 @@ async def get_keywords(
     ]
 
 
-STOP_WORDS_RU = {
-    "и", "в", "на", "что", "как", "а", "это", "с", "по", "к", "не", "он", "но",
+STOP_WORDS_RU = {    "и", "в", "на", "что", "как", "а", "это", "с", "по", "к", "не", "он", "но",
     "из", "для", "со", "как", "то", "все", "так", "более", "при", "её", "мне",
     "она", "они", "его", "мы", "тут", "где", "кто", "точно", "сам", "уже",
     "ни", "если", "то", "несколько", "очень", "просто", "такой", "даже", "эти",
@@ -523,3 +531,165 @@ async def get_sources_comparison(
         )
         for item in by_source
     ]
+
+
+def _build_xlsx(articles: list[dict], period_label: str) -> BytesIO:
+    """Генерация XLSX-файла со списком статей."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Аналитика"
+
+    # Заголовки
+    headers = [
+        "Дата публикации",
+        "Источник",
+        "Категория",
+        "Заголовок",
+        "Тональность",
+        "Оценка (-1..1)",
+        "URL",
+    ]
+    header_fill = PatternFill(start_color="4F72FF", end_color="4F72FF", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    thin = Side(style="thin", color="E2E8F0")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    for col_idx, header in enumerate(headers, start=1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = border
+
+    # Данные
+    for row_idx, article in enumerate(articles, start=2):
+        published_at = article.get("published_at")
+        published_str = ""
+        if published_at:
+            try:
+                published_str = datetime.fromisoformat(published_at).strftime("%d.%m.%Y %H:%M")
+            except Exception:
+                published_str = str(published_at)
+
+        sentiment_label = article.get("sentiment_label") or "—"
+        sentiment_score = article.get("sentiment_score")
+        score_str = (
+            f"{sentiment_score:.4f}" if isinstance(sentiment_score, (int, float)) else "—"
+        )
+
+        row = [
+            published_str,
+            article.get("source_name") or "—",
+            article.get("category_name") or "—",
+            article.get("title") or "—",
+            sentiment_label,
+            score_str,
+            article.get("url") or "—",
+        ]
+        for col_idx, value in enumerate(row, start=1):
+            cell = ws.cell(row=row_idx, column=col_idx, value=value)
+            cell.border = border
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+
+    # Ширина столбцов
+    widths = [20, 25, 20, 60, 15, 15, 60]
+    for col_idx, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+
+    # Заморозка первой строки
+    ws.freeze_panes = "A2"
+
+    # Информация о периоде
+    info_row = len(articles) + 3
+    info_cell = ws.cell(row=info_row, column=1, value=f"Период: {period_label}")
+    info_cell.font = Font(italic=True, color="64748B")
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    return buffer
+
+
+@router.get("/export")
+async def export_analytics(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    days: int = Query(default=30, ge=1, le=365),
+    source_id: int | None = Query(default=None),
+    sentiment_label: str | None = Query(default=None),
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
+):
+    """Экспорт аналитики в XLSX с фильтрами по периоду, источнику и тональности."""
+    since = datetime.utcnow() - timedelta(days=days)
+
+    base_query = select(
+        Article.id,
+        Article.title,
+        Article.url,
+        Article.published_at,
+        Article.sentiment_score,
+        Article.sentiment_label,
+        NewsSource.name.label("source_name"),
+    ).join(NewsSource, NewsSource.id == Article.source_id)
+
+    count_query = select(func.count(Article.id)).join(NewsSource, NewsSource.id == Article.source_id)
+
+    filters = [Article.published_at >= since]
+    if source_id:
+        filters.append(Article.source_id == source_id)
+    if sentiment_label:
+        label_upper = sentiment_label.upper()
+        if label_upper in ('POSITIVE', 'NEGATIVE', 'NEUTRAL'):
+            filters.append(Article.sentiment_label == label_upper)
+            if label_upper == 'POSITIVE':
+                filters.append(Article.sentiment_score > 0)
+            elif label_upper == 'NEGATIVE':
+                filters.append(Article.sentiment_score < 0)
+    if date_from:
+        try:
+            filters.append(Article.published_at >= datetime.fromisoformat(date_from))
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            filters.append(Article.published_at <= datetime.fromisoformat(date_to))
+        except ValueError:
+            pass
+
+    base_query = base_query.where(and_(*filters)).order_by(Article.published_at.desc())
+    count_query = count_query.where(and_(*filters))
+
+    total_result = await db.execute(count_query)
+    total = total_result.scalar_one() or 0
+
+    result = await db.execute(base_query.limit(10000))
+    rows = result.all()
+
+    articles = []
+    for row in rows:
+        articles.append({
+            "id": row.id,
+            "title": row.title,
+            "url": row.url,
+            "published_at": row.published_at.isoformat() if row.published_at else None,
+            "sentiment_score": float(row.sentiment_score) if row.sentiment_score is not None else None,
+            "sentiment_label": row.sentiment_label.value if row.sentiment_label else None,
+            "source_name": row.source_name,
+        })
+
+    period_label = f"последние {days} дней"
+    if date_from and date_to:
+        period_label = f"{date_from} — {date_to}"
+    elif date_from:
+        period_label = f"с {date_from}"
+    elif date_to:
+        period_label = f"по {date_to}"
+
+    buffer = _build_xlsx(articles, period_label)
+    filename = f"moodnews-export-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.xlsx"
+
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
